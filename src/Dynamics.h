@@ -41,27 +41,66 @@ struct ComplementarySplit {
 
 enum class Circuit { clean, vca, fet, opto, variMu, adaptive };
 struct Compressor {
-    float envelope=0, hpState=0, gainReductionDb=0;
+    float envelope=0, slowEnvelope=0, rmsEnvelope=0, hpState=0, activity=0, gainReductionDb=0;
     float process(float input,float detector,float sampleRate,float threshold,float ratio,float attackMs,float releaseMs,float kneeDb,float makeupDb,float mix,float hpHz,Circuit circuit) noexcept {
         const float hpAlpha=std::exp(-6.28318530718f*std::clamp(hpHz,0.0f,sampleRate*0.45f)/sampleRate);
         hpState=hpAlpha*hpState+(1.0f-hpAlpha)*detector;
-        float sensed=std::abs(detector-hpState);
-        float attackScale=1.0f,releaseScale=1.0f,kneeScale=1.0f;
-        switch(circuit){case Circuit::vca:attackScale=.72f;releaseScale=.82f;break;case Circuit::fet:attackScale=.25f;releaseScale=.55f;break;case Circuit::opto:attackScale=3.0f;releaseScale=2.4f;kneeScale=1.5f;break;case Circuit::variMu:attackScale=1.8f;releaseScale=1.6f;kneeScale=2.0f;break;case Circuit::adaptive:attackScale=.9f;releaseScale=1.2f;kneeScale=1.8f;break;default:break;}
-        const float ms=sensed>envelope?attackMs*attackScale:releaseMs*releaseScale;
-        const float coeff=std::exp(-1.0f/(std::max(.1f,ms)*.001f*sampleRate));
+        const float peak=std::abs(detector-hpState);
+        const float safeRate=std::max(1000.0f,sampleRate);
+        const float baseAttack=std::max(.1f,attackMs),baseRelease=std::max(1.0f,releaseMs);
+        float attackScale=1.0f,releaseScale=1.0f,kneeScale=1.0f,sensed=peak,effectiveRatio=std::max(1.0f,ratio);
+        switch(circuit){
+            case Circuit::clean: break;
+            case Circuit::vca: {
+                const float energy=peak*peak;
+                const float rmsMs=energy>rmsEnvelope?baseAttack*1.35f:baseRelease*.85f;
+                const float rmsCoeff=std::exp(-1.0f/(std::max(.1f,rmsMs)*.001f*safeRate));
+                rmsEnvelope=rmsCoeff*rmsEnvelope+(1.0f-rmsCoeff)*energy;
+                sensed=std::sqrt(std::max(0.0f,rmsEnvelope));
+                attackScale=.8f;releaseScale=.9f;
+                break;
+            }
+            case Circuit::fet: {
+                attackScale=std::clamp(.24f/(1.0f+peak*2.5f),.07f,.24f);
+                releaseScale=.52f;
+                kneeScale=.65f;
+                break;
+            }
+            case Circuit::opto: {
+                attackScale=2.4f;releaseScale=2.8f;kneeScale=1.55f;
+                const float slowMs=peak>slowEnvelope?baseAttack*2.0f:baseRelease*3.2f;
+                const float slowCoeff=std::exp(-1.0f/(std::max(.1f,slowMs)*.001f*safeRate));
+                slowEnvelope=slowCoeff*slowEnvelope+(1.0f-slowCoeff)*peak;
+                break;
+            }
+            case Circuit::variMu:
+                attackScale=1.8f;releaseScale=1.7f;kneeScale=2.0f;
+                break;
+            case Circuit::adaptive: {
+                activity+=.0025f*(std::abs(peak-envelope)-activity);
+                attackScale=std::clamp(.65f+activity*2.0f,.65f,1.5f);
+                releaseScale=std::clamp(2.2f-activity*5.0f,.55f,2.2f);
+                kneeScale=1.5f;
+                break;
+            }
+        }
+        const float ms=sensed>envelope?baseAttack*attackScale:baseRelease*releaseScale;
+        const float coeff=std::exp(-1.0f/(std::max(.1f,ms)*.001f*safeRate));
         envelope=coeff*envelope+(1.0f-coeff)*sensed;
-        const float level=20.0f*std::log10(std::max(envelope,1.0e-9f));
+        float detectedEnvelope=envelope;
+        if(circuit==Circuit::opto) detectedEnvelope=.68f*envelope+.32f*slowEnvelope;
+        const float level=20.0f*std::log10(std::max(detectedEnvelope,1.0e-9f));
         float over=level-threshold;
         const float knee=std::max(0.0f,kneeDb*kneeScale);
+        if(circuit==Circuit::variMu){const float blend=knee>0.0f?std::clamp((over+knee*.5f)/knee,0.0f,1.0f):std::clamp(over/12.0f,0.0f,1.0f);effectiveRatio=1.0f+(effectiveRatio-1.0f)*(.35f+.65f*blend);}
         float reduction=0.0f;
-        if(knee>0.0f && over>-knee*.5f && over<knee*.5f){const float x=over+knee*.5f;reduction=(1.0f/ratio-1.0f)*(x*x)/(2.0f*knee);}
-        else if(over>=knee*.5f) reduction=(threshold+over/ratio-level);
+        if(knee>0.0f && over>-knee*.5f && over<knee*.5f){const float x=over+knee*.5f;reduction=(1.0f/effectiveRatio-1.0f)*(x*x)/(2.0f*knee);}
+        else if(over>=knee*.5f) reduction=(threshold+over/effectiveRatio-level);
         gainReductionDb=std::max(0.0f,-reduction);
         const float gainDb=std::min(0.0f,reduction)+makeupDb;
         const float gain=std::pow(10.0f,gainDb/20.0f);
         return input*(1.0f-mix+mix*gain);
     }
-    void reset() noexcept { envelope=hpState=gainReductionDb=0; }
+    void reset() noexcept { envelope=slowEnvelope=rmsEnvelope=hpState=activity=gainReductionDb=0; }
 };
 }

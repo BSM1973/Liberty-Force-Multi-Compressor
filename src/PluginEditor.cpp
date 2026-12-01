@@ -44,8 +44,8 @@ ForceMultiCompressorAudioProcessorEditor::ForceMultiCompressorAudioProcessorEdit
     globalCombos[0].onChange=[this]{int target=static_cast<int>(globalCombos[1].getSelectedId())-1;const int choice=globalCombos[0].getSelectedId()-1;if(target<=0){for(int i=0;i<5;++i)setChoice(processor.state,bandPrefix(i)+"circuit",choice);}else if(target<=5)setChoice(processor.state,bandPrefix(target-1)+"circuit",choice);};
     const auto presetNames=force::factoryPresetNames();for(int i=0;i<100;++i)presetBox.addItem(presetNames[static_cast<size_t>(i)],i+1);presetBox.addItem("Custom settings",101);
     auto presetFolder=juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("Liberty Music Software").getChildFile("Force Multi Compressor").getChildFile("Presets");presetFolder.createDirectory();auto presetFiles=presetFolder.findChildFiles(juce::File::findFiles,false,"*.xml");presetFiles.sort();for(auto& file:presetFiles){const int id=200+static_cast<int>(userPresetFiles.size());userPresetFiles.push_back(file);presetBox.addItem(file.getFileNameWithoutExtension(),id);}
-    presetBox.setSelectedId(101,juce::dontSendNotification);presetBox.onChange=[this]{const int id=presetBox.getSelectedId();if(id>0&&id<=100)processor.setCurrentProgram(id-1);else if(id>=200&&static_cast<size_t>(id-200)<userPresetFiles.size()){if(auto xml=juce::XmlDocument::parse(userPresetFiles[static_cast<size_t>(id-200)]))if(xml->hasTagName(processor.state.state.getType()))processor.state.replaceState(juce::ValueTree::fromXml(*xml));}repaint();};addAndMakeVisible(presetBox);
-    previousButton.onClick=[this]{int n=std::max(0,presetBox.getSelectedItemIndex()-1);presetBox.setSelectedItemIndex(n);};nextButton.onClick=[this]{int n=std::min(presetBox.getNumItems()-1,presetBox.getSelectedItemIndex()+1);presetBox.setSelectedItemIndex(n);};favoriteButton.onClick=[this]{favorite=!favorite;favoriteButton.setButtonText(favorite?"★":"☆");};saveButton.onClick=[this]{auto folder=juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("Liberty Music Software").getChildFile("Force Multi Compressor").getChildFile("Presets");folder.createDirectory();int index=1;juce::String name;juce::File file;do{name="User Preset "+juce::String(index++);file=folder.getChildFile(name+".xml");}while(file.existsAsFile());if(auto xml=processor.state.copyState().createXml();xml&&file.replaceWithText(xml->toString())){userPresetFiles.push_back(file);const int id=199+static_cast<int>(userPresetFiles.size());presetBox.addItem(name,id);presetBox.setSelectedId(id);}};
+    loadFavoriteState();presetBox.setSelectedId(101,juce::dontSendNotification);refreshFavoriteButton();presetBox.onChange=[this]{const int id=presetBox.getSelectedId();if(id>0&&id<=100)processor.setCurrentProgram(id-1);else if(id>=200&&static_cast<size_t>(id-200)<userPresetFiles.size()){if(auto xml=juce::XmlDocument::parse(userPresetFiles[static_cast<size_t>(id-200)]))if(xml->hasTagName(processor.state.state.getType()))processor.state.replaceState(juce::ValueTree::fromXml(*xml));}refreshFavoriteButton();repaint();};addAndMakeVisible(presetBox);
+    previousButton.onClick=[this]{int n=std::max(0,presetBox.getSelectedItemIndex()-1);presetBox.setSelectedItemIndex(n);};nextButton.onClick=[this]{int n=std::min(presetBox.getNumItems()-1,presetBox.getSelectedItemIndex()+1);presetBox.setSelectedItemIndex(n);};favoriteButton.onClick=[this]{const auto key=selectedPresetKey();if(key.isEmpty())return;if(favoriteKeys.contains(key))favoriteKeys.removeString(key);else favoriteKeys.add(key);saveFavoriteState();refreshFavoriteButton();};saveButton.onClick=[this]{auto folder=juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("Liberty Music Software").getChildFile("Force Multi Compressor").getChildFile("Presets");folder.createDirectory();int index=1;juce::String name;juce::File file;do{name="User Preset "+juce::String(index++);file=folder.getChildFile(name+".xml");}while(file.existsAsFile());if(auto xml=processor.state.copyState().createXml();xml&&file.replaceWithText(xml->toString())){userPresetFiles.push_back(file);const int id=199+static_cast<int>(userPresetFiles.size());presetBox.addItem(name,id);presetBox.setSelectedId(id);}};
     for(auto* b:{&previousButton,&nextButton,&favoriteButton,&saveButton})addAndMakeVisible(*b);
     bypassButton.setClickingTogglesState(true);addAndMakeVisible(bypassButton);bypassAttachment=std::make_unique<ButtonAttachment>(processor.state,"bypass",bypassButton);addLabel(legendLabel,"— INPUT      — OUTPUT      LIVE SPECTRUM",12,true);
     const juce::String headerText[]={"↶","↷","?"};for(int i=0;i<3;++i){headerButtons[static_cast<size_t>(i)].setButtonText(headerText[i]);headerButtons[static_cast<size_t>(i)].setEnabled(i==2);headerButtons[static_cast<size_t>(i)].setTooltip(i==2?"À propos de Force Multi Compressor":"Historique disponible dans le rack du plug-in");if(i==2)headerButtons[static_cast<size_t>(i)].onClick=[this]{juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon,"Force Multi Compressor","Liberty Music Software · multiband dynamics processor");};addAndMakeVisible(headerButtons[static_cast<size_t>(i)]);}
@@ -132,6 +132,27 @@ void ForceMultiCompressorAudioProcessorEditor::timerCallback(){
     }
     repaint();
 }
+juce::File ForceMultiCompressorAudioProcessorEditor::favoriteStateFile() const{
+    return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("Liberty Music Software").getChildFile("Force Multi Compressor").getChildFile("Presets").getChildFile("Favorites.txt");
+}
+juce::String ForceMultiCompressorAudioProcessorEditor::selectedPresetKey() const{
+    const int id=presetBox.getSelectedId();
+    if(id>0&&id<=100)return "factory:"+juce::String(id-1);
+    if(id==101)return "custom";
+    if(id>=200&&static_cast<size_t>(id-200)<userPresetFiles.size())return "user:"+userPresetFiles[static_cast<size_t>(id-200)].getFileName();
+    return {};
+}
+void ForceMultiCompressorAudioProcessorEditor::loadFavoriteState(){
+    favoriteKeys.clear();const auto file=favoriteStateFile();
+    if(file.existsAsFile())for(const auto& line:juce::StringArray::fromLines(file.loadFileAsString())){const auto key=line.trim();if(key.isNotEmpty()&&!favoriteKeys.contains(key))favoriteKeys.add(key);}
+}
+void ForceMultiCompressorAudioProcessorEditor::saveFavoriteState() const{
+    const auto file=favoriteStateFile();file.getParentDirectory().createDirectory();file.replaceWithText(favoriteKeys.joinIntoString("\n"));
+}
+void ForceMultiCompressorAudioProcessorEditor::refreshFavoriteButton(){
+    const auto key=selectedPresetKey();favorite=!key.isEmpty()&&favoriteKeys.contains(key);favoriteButton.setButtonText(favorite?"★":"☆");favoriteButton.setEnabled(key.isNotEmpty());
+}
+
 void ForceMultiCompressorAudioProcessorEditor::setCrossoverFromX(int index,float x){const float w=static_cast<float>(graph.getWidth())*.93f;float norm=std::clamp((x-static_cast<float>(graph.getX())-70.0f)/w,0.0f,1.0f);const float hz=20.0f*std::pow(1000.0f,norm);const auto id="cross"+juce::String(index+1);if(auto* parameter=processor.state.getParameter(id))parameter->setValueNotifyingHost(parameter->convertTo0to1(hz));}
 
 void ForceMultiCompressorAudioProcessorEditor::FrequencyDisplay::paint(juce::Graphics& g){

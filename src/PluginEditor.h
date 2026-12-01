@@ -32,6 +32,11 @@ private:
     void addLabel(juce::Label&,const juce::String&,float size,bool bold=false,juce::Justification=juce::Justification::centredLeft);
     void attachKnob(juce::Slider&,juce::Label&,const juce::String&,const juce::String&,float,float,float,int);
     void setCrossoverFromX(int,float);
+    juce::File favoriteStateFile() const;
+    juce::String selectedPresetKey() const;
+    void loadFavoriteState();
+    void saveFavoriteState() const;
+    void refreshFavoriteButton();
     void timerCallback() override;
     ForceMultiCompressorAudioProcessor& processor;
     static constexpr int spectrumSize=ForceMultiCompressorAudioProcessor::analysisFrameSize;
@@ -59,6 +64,7 @@ private:
     std::array<std::unique_ptr<ComboAttachment>,6> globalComboAttachments;
     juce::ComboBox presetBox;
     std::vector<juce::File> userPresetFiles;
+    juce::StringArray favoriteKeys;
     std::array<juce::TextButton,3> headerButtons;
     juce::TextButton previousButton{"‹"},nextButton{"›"},saveButton{"SAVE +"},favoriteButton{"☆"},bypassButton{"BYPASS"};
     std::unique_ptr<ButtonAttachment> bypassAttachment;

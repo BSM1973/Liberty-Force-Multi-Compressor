@@ -21,7 +21,7 @@ public:
     bool isMidiEffect() const override{return false;}
     double getTailLengthSeconds() const override{return 0.0;}
     int getNumPrograms() override{return 100;}
-    int getCurrentProgram() override{return currentProgram;}
+    int getCurrentProgram() override{return currentProgram.load(std::memory_order_relaxed);}
     void setCurrentProgram(int) override;
     const juce::String getProgramName(int) override;
     void changeProgramName(int,const juce::String&) override{}
@@ -49,6 +49,6 @@ private:
     juce::AudioBuffer<float> dryBuffer;
     juce::SmoothedValue<float> inputGain,outputGain,wet;
     double sampleRate=48000.0;
-    int currentProgram=0;
+    std::atomic<int> currentProgram{0};
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ForceMultiCompressorAudioProcessor)
 };

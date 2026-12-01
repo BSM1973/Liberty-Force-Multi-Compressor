@@ -118,11 +118,11 @@ void ForceMultiCompressorAudioProcessor::applyPreset(int index){
         setParameter(p+"scHPOn",sidechain?1.0f:0.0f);
         setParameter(p+"scHP",source==2?80.0f:source==1?60.0f:100.0f);
     }
-    currentProgram=preset;
+    currentProgram.store(preset,std::memory_order_relaxed);
 }
 void ForceMultiCompressorAudioProcessor::setCurrentProgram(int index){applyPreset(std::clamp(index,0,99));}
 const juce::String ForceMultiCompressorAudioProcessor::getProgramName(int index){const auto names=force::factoryPresetNames();return names[static_cast<size_t>(std::clamp(index,0,99))];}
-void ForceMultiCompressorAudioProcessor::getStateInformation(juce::MemoryBlock& dest){auto xml=state.copyState().createXml();copyXmlToBinary(*xml,dest);}
-void ForceMultiCompressorAudioProcessor::setStateInformation(const void* data,int size){if(auto xml=getXmlFromBinary(data,size))if(xml->hasTagName(state.state.getType()))state.replaceState(juce::ValueTree::fromXml(*xml));}
+void ForceMultiCompressorAudioProcessor::getStateInformation(juce::MemoryBlock& dest){auto savedState=state.copyState();savedState.setProperty("currentProgram",currentProgram.load(std::memory_order_relaxed),nullptr);if(auto xml=savedState.createXml())copyXmlToBinary(*xml,dest);}
+void ForceMultiCompressorAudioProcessor::setStateInformation(const void* data,int size){if(auto xml=getXmlFromBinary(data,size))if(xml->hasTagName(state.state.getType())){state.replaceState(juce::ValueTree::fromXml(*xml));currentProgram.store(std::clamp(static_cast<int>(state.state.getProperty("currentProgram",0)),0,99),std::memory_order_relaxed);}}
 juce::AudioProcessorEditor* ForceMultiCompressorAudioProcessor::createEditor(){return new ForceMultiCompressorAudioProcessorEditor(*this);}
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter(){return new ForceMultiCompressorAudioProcessor();}

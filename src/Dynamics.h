@@ -24,6 +24,19 @@ struct Biquad {
     void reset() noexcept { z1=z2=0; }
 };
 
+inline std::array<float,4> constrainCrossovers(std::array<float,4> requested,int splitCount,float minimum=20.0f,float maximum=20000.0f) noexcept {
+    const int count=std::clamp(splitCount,0,4);
+    float previous=minimum;
+    for(int i=0;i<count;++i){
+        const int remaining=count-i-1;
+        const float lower=i==0?minimum:previous+std::max(1.0f,previous*.01f);
+        const float upper=std::min(maximum-static_cast<float>(remaining),maximum/std::pow(1.02f,static_cast<float>(remaining)));
+        requested[static_cast<size_t>(i)]=std::clamp(requested[static_cast<size_t>(i)],lower,upper);
+        previous=requested[static_cast<size_t>(i)];
+    }
+    return requested;
+}
+
 struct ComplementarySplit {
     std::array<Biquad,4> low{};
     int sections=2;

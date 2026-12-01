@@ -16,6 +16,17 @@ int main(){
         if(std::abs(10.0*std::log10(out/in))>0.001){std::cerr<<"Crossover order "<<order<<" does not reconstruct the input\n";return 1;}
         if(lowPassEnergy<=0||highPassEnergy<=0){std::cerr<<"Crossover order "<<order<<" lost a pass band\n";return 1;}
     }
+    for(int splitCount=2;splitCount<=4;++splitCount){
+        const auto ordered=force::constrainCrossovers({8000.0f,100.0f,5000.0f,1000.0f},splitCount);
+        const auto extreme=force::constrainCrossovers({20000.0f,20000.0f,20000.0f,20000.0f},splitCount);
+        for(int i=0;i<splitCount;++i){
+            for(const auto* values:{&ordered,&extreme}){
+                const float frequency=(*values)[static_cast<size_t>(i)];
+                if(frequency<20.0f||frequency>20000.0f){std::cerr<<"Crossover constraint exceeded the audio range\n";return 5;}
+                if(i>0&&frequency<(*values)[static_cast<size_t>(i-1)]+std::max(1.0f,(*values)[static_cast<size_t>(i-1)]*.01f)){std::cerr<<"Crossover constraint left overlapping bands\n";return 5;}
+            }
+        }
+    }
     force::Compressor comp;double before=0,after=0;
     for(int n=0;n<sr/2;++n){float x=.8f*std::sin(2.0*3.141592653589793*100.0*n/sr);float y=comp.process(x,x,sr,-18,4,5,80,6,0,1,20,force::Circuit::clean);if(n>sr/10){before+=x*x;after+=y*y;}}
     if(!(after<before)){std::cerr<<"Compressor did not reduce a signal above threshold\n";return 2;}

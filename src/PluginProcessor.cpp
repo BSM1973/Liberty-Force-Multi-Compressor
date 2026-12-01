@@ -37,7 +37,8 @@ void ForceMultiCompressorAudioProcessor::processBlock(juce::AudioBuffer<float>& 
     for(int ch=channels;ch<buffer.getNumChannels();++ch)buffer.clear(ch,0,samples);
     const int bandCount=std::clamp(static_cast<int>(value("bands"))+3,3,5);
     const int splitCount=bandCount-1;const float linkTarget=static_cast<int>(value("channelMode"))==1?0.0f:value("stereoLink")*.01f;stereoLinkSmoother.setTargetValue(linkTarget);masterBypassSmoother.setTargetValue(enabled("bypass")?1.0f:0.0f);const int splitOrder=static_cast<int>(value("slope"))+1;
-    for(int s=0;s<splitCount;++s){const float frequency=value(crossId(s));if(configuredCrossoverOrder!=splitOrder||configuredCrossoverHz[static_cast<size_t>(s)]!=frequency){for(int ch=0;ch<channels;++ch)crossovers[s][ch].set(frequency,sampleRate,splitOrder);configuredCrossoverHz[static_cast<size_t>(s)]=frequency;}}
+    std::array<float,4> requestedCrossovers{};for(int s=0;s<4;++s)requestedCrossovers[static_cast<size_t>(s)]=value(crossId(s));const auto effectiveCrossovers=force::constrainCrossovers(requestedCrossovers,splitCount);
+    for(int s=0;s<splitCount;++s){const float frequency=effectiveCrossovers[static_cast<size_t>(s)];if(configuredCrossoverOrder!=splitOrder||configuredCrossoverHz[static_cast<size_t>(s)]!=frequency){for(int ch=0;ch<channels;++ch)crossovers[s][ch].set(frequency,sampleRate,splitOrder);configuredCrossoverHz[static_cast<size_t>(s)]=frequency;}}
     configuredCrossoverOrder=splitOrder;
     const auto globalCircuit=static_cast<int>(value("circuit"));
     static constexpr force::Circuit circuits[]={force::Circuit::clean,force::Circuit::vca,force::Circuit::fet,force::Circuit::opto,force::Circuit::variMu,force::Circuit::adaptive};

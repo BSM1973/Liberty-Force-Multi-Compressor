@@ -2,6 +2,7 @@
 #include "PluginProcessor.h"
 #include <array>
 #include <vector>
+#include <juce_dsp/juce_dsp.h>
 
 class ForceLookAndFeel final : public juce::LookAndFeel_V4 {
 public:
@@ -33,6 +34,12 @@ private:
     void setCrossoverFromX(int,float);
     void timerCallback() override;
     ForceMultiCompressorAudioProcessor& processor;
+    static constexpr int spectrumSize=ForceMultiCompressorAudioProcessor::analysisFrameSize;
+    static constexpr size_t spectrumBinCount=64;
+    juce::dsp::FFT spectrumFft{11};
+    juce::dsp::WindowingFunction<float> spectrumWindow{spectrumSize,juce::dsp::WindowingFunction<float>::hann,false};
+    std::array<float,spectrumSize*2> inputFftData{},outputFftData{};
+    std::array<float,spectrumBinCount> inputSpectrumDb{},outputSpectrumDb{};
     ForceLookAndFeel look;
     FrequencyDisplay graph;
     std::array<juce::Slider,5*7> bandSliders;

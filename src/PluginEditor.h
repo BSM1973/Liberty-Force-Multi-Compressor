@@ -1,0 +1,72 @@
+#pragma once
+#include "PluginProcessor.h"
+#include <array>
+#include <vector>
+
+class ForceLookAndFeel final : public juce::LookAndFeel_V4 {
+public:
+    void drawRotarySlider(juce::Graphics&,int,int,int,int,float,float,float,juce::Slider&) override;
+};
+
+class ForceMultiCompressorAudioProcessorEditor final : public juce::AudioProcessorEditor, private juce::Timer {
+public:
+    explicit ForceMultiCompressorAudioProcessorEditor(ForceMultiCompressorAudioProcessor&);
+    ~ForceMultiCompressorAudioProcessorEditor() override;
+    void paint(juce::Graphics&) override;
+    void resized() override;
+private:
+    class FrequencyDisplay final : public juce::Component {
+    public:
+        explicit FrequencyDisplay(ForceMultiCompressorAudioProcessorEditor& e):owner(e){}
+        void paint(juce::Graphics&) override;
+        void mouseDown(const juce::MouseEvent&) override;
+        void mouseDrag(const juce::MouseEvent&) override;
+    private:
+        ForceMultiCompressorAudioProcessorEditor& owner;
+        int selected=-1;
+    };
+    using SliderAttachment=juce::AudioProcessorValueTreeState::SliderAttachment;
+    using ButtonAttachment=juce::AudioProcessorValueTreeState::ButtonAttachment;
+    using ComboAttachment=juce::AudioProcessorValueTreeState::ComboBoxAttachment;
+    void addLabel(juce::Label&,const juce::String&,float size,bool bold=false,juce::Justification=juce::Justification::centredLeft);
+    void attachKnob(juce::Slider&,juce::Label&,const juce::String&,const juce::String&,float,float,float,int);
+    void setCrossoverFromX(int,float);
+    void timerCallback() override;
+    ForceMultiCompressorAudioProcessor& processor;
+    ForceLookAndFeel look;
+    FrequencyDisplay graph;
+    std::array<juce::Slider,5*7> bandSliders;
+    std::array<juce::Label,5*7> bandNames,bandValues;
+    std::array<std::unique_ptr<SliderAttachment>,5*7> bandAttachments;
+    std::array<juce::ComboBox,5> bandCircuits;
+    std::array<std::unique_ptr<ComboAttachment>,5> bandCircuitAttachments;
+    std::array<std::array<juce::TextButton,3>,5> bandSwitches;
+    std::array<std::unique_ptr<ButtonAttachment>,15> switchAttachments;
+    std::array<juce::Slider,4> crossoverSliders;
+    std::array<juce::Label,4> crossoverLabels;
+    std::array<std::unique_ptr<SliderAttachment>,4> crossoverAttachments;
+    std::array<juce::Slider,4> masterSliders;
+    std::array<juce::Label,4> masterNames,masterValues;
+    std::array<std::unique_ptr<SliderAttachment>,4> masterAttachments;
+    std::array<juce::ComboBox,6> globalCombos;
+    std::array<std::unique_ptr<ComboAttachment>,6> globalComboAttachments;
+    juce::ComboBox presetBox;
+    std::vector<juce::File> userPresetFiles;
+    std::array<juce::TextButton,3> headerButtons;
+    juce::TextButton previousButton{"‹"},nextButton{"›"},saveButton{"SAVE +"},favoriteButton{"☆"},bypassButton{"BYPASS"};
+    std::unique_ptr<ButtonAttachment> bypassAttachment;
+    std::array<juce::Label,5> bandTitles;
+    std::array<juce::Label,5> bandAlgorithms;
+    juce::Label brandLabel,titleLabel,subtitleLabel,sectionLabel,sectionNote,phaseLabel,masterLabel,masterNote,footerLeft,footerCenter,footerRight,legendLabel;
+    std::array<juce::Label,4> masterControlLabels;
+    std::array<juce::TextButton,5> sidechainButtons;
+    std::array<juce::Slider,5> sidechainSliders;
+    std::array<std::unique_ptr<SliderAttachment>,5> sidechainAttachments;
+    std::array<std::unique_ptr<ButtonAttachment>,5> sidechainButtonAttachments;
+    std::array<juce::Label,5> sidechainUnits;
+    juce::TextButton addBandButton{"+"},removeBandButton{"−"};
+    juce::Label circuitLabel,bandsLabel,slopeLabel;
+    juce::Label presetCaption;
+    bool favorite=false;
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ForceMultiCompressorAudioProcessorEditor)
+};

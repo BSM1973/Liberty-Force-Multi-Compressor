@@ -24,18 +24,19 @@ struct Biquad {
     void reset() noexcept { z1=z2=0; }
 };
 
-struct LR4Split {
-    std::array<Biquad,4> low{}, high{};
+struct ComplementarySplit {
+    std::array<Biquad,4> low{};
     int sections=2;
     void set(double frequency,double sampleRate,int order=2) noexcept {
         sections=std::clamp(order,1,4);
         for(auto& f:low) f.set(frequency,sampleRate,false);
-        for(auto& f:high) f.set(frequency,sampleRate,true);
     }
     void process(float input,float& lowOut,float& highOut) noexcept {
-        lowOut=input;highOut=input;for(int i=0;i<sections;++i){lowOut=low[static_cast<size_t>(i)].process(lowOut);highOut=high[static_cast<size_t>(i)].process(highOut);}
+        lowOut=input;
+        for(int i=0;i<sections;++i) lowOut=low[static_cast<size_t>(i)].process(lowOut);
+        highOut=input-lowOut;
     }
-    void reset() noexcept { for(auto& f:low)f.reset();for(auto& f:high)f.reset(); }
+    void reset() noexcept { for(auto& f:low)f.reset(); }
 };
 
 enum class Circuit { clean, vca, fet, opto, variMu, adaptive };

@@ -36,7 +36,7 @@ private:
     bool enabled(const juce::String&) const noexcept;
     void setParameter(const juce::String&,float);
     void applyPreset(int);
-    std::array<std::array<force::LR4Split,2>,4> crossovers{};
+    std::array<std::array<force::ComplementarySplit,2>,4> crossovers{};
     std::array<std::array<force::Compressor,2>,5> compressors{};
     juce::AudioBuffer<float> dryBuffer;
     juce::SmoothedValue<float> inputGain,outputGain,wet;

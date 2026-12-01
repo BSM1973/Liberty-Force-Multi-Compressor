@@ -4,14 +4,14 @@ Liberty multiband dynamics plug-in built with JUCE 8. The initial native build t
 
 ## Current implementation
 
-- 3, 4 or 5 frequency bands with adjustable crossover frequencies and selectable 12–48 dB/oct filter order.
+- 3, 4 or 5 frequency bands with adjustable crossover frequencies and selectable 12–48 dB/oct low-pass order. Each high band is the phase-aligned residual, so the split recombines without a crossover notch or level jump.
 - Clean Digital, Vintage VCA, FET, Opto, Vari-Mu and Adaptive compression response choices, globally and per band.
 - Per-band threshold, ratio, attack, release, knee, makeup, wet mix, solo, mute, bypass and sidechain high-pass controls.
 - Stereo, dual-mono and mid/side modes; host automation and state recall through JUCE APVTS.
 - 100 named factory programs and user preset XML save/load.
 - GitHub Actions builds macOS ARM64 AU/VST3 and Windows x64 VST3 artifacts and runs the DSP quality test.
 
-The interface opens at the dimensions of the supplied 2048 × 1365 reference and can be resized. The crossovers use cascaded second-order filters; 24 dB/oct is the reference setting. Oversampling currently remains at 1x.
+The interface opens at the dimensions of the supplied 2048 × 1365 reference and can be resized. Oversampling currently remains at 1x.
 
 ## Build locally
 

@@ -76,4 +76,5 @@ void ForceMultiCompressorAudioProcessor::setCurrentProgram(int index){applyPrese
 const juce::String ForceMultiCompressorAudioProcessor::getProgramName(int index){const auto names=force::factoryPresetNames();return names[static_cast<size_t>(std::clamp(index,0,99))];}
 void ForceMultiCompressorAudioProcessor::getStateInformation(juce::MemoryBlock& dest){auto xml=state.copyState().createXml();copyXmlToBinary(*xml,dest);}
 void ForceMultiCompressorAudioProcessor::setStateInformation(const void* data,int size){if(auto xml=getXmlFromBinary(data,size))if(xml->hasTagName(state.state.getType()))state.replaceState(juce::ValueTree::fromXml(*xml));}
+juce::AudioProcessorEditor* ForceMultiCompressorAudioProcessor::createEditor(){return new ForceMultiCompressorAudioProcessorEditor(*this);}
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter(){return new ForceMultiCompressorAudioProcessor();}

@@ -42,6 +42,7 @@ private:
     std::array<std::array<force::ComplementarySplit,2>,4> crossovers{};
     std::array<float,4> configuredCrossoverHz{-1.0f,-1.0f,-1.0f,-1.0f};
     int configuredCrossoverOrder=-1;
+    int configuredSplitCount=0;
     std::array<std::array<force::Compressor,2>,5> compressors{};
     std::array<std::atomic<float>,analysisFrameSize> analysisInputLeftSamples{},analysisInputRightSamples{},analysisOutputLeftSamples{},analysisOutputRightSamples{};
     std::atomic<std::uint64_t> analysisPublishedSamples{0};

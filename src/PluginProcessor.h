@@ -46,12 +46,29 @@ private:
     std::array<std::atomic<float>,analysisFrameSize> analysisInputLeftSamples{},analysisInputRightSamples{},analysisOutputLeftSamples{},analysisOutputRightSamples{};
     std::atomic<std::uint64_t> analysisPublishedSamples{0};
     std::uint64_t analysisWritePosition=0;
+    struct BandParameterPointers {
+        std::atomic<float>* enabled=nullptr;
+        std::atomic<float>* bypass=nullptr;
+        std::atomic<float>* mute=nullptr;
+        std::atomic<float>* solo=nullptr;
+        std::atomic<float>* circuit=nullptr;
+        std::atomic<float>* threshold=nullptr;
+        std::atomic<float>* ratio=nullptr;
+        std::atomic<float>* attack=nullptr;
+        std::atomic<float>* release=nullptr;
+        std::atomic<float>* knee=nullptr;
+        std::atomic<float>* makeup=nullptr;
+        std::atomic<float>* mix=nullptr;
+        std::atomic<float>* sidechainOn=nullptr;
+        std::atomic<float>* sidechainHp=nullptr;
+    };
     struct BandSmoothers {
         juce::SmoothedValue<float> threshold,ratio,attack,release,knee,makeup,mix,sidechainHp,compression,audibility;
         void reset(double sampleRate,double seconds) {
             for(auto* smoother:{&threshold,&ratio,&attack,&release,&knee,&makeup,&mix,&sidechainHp,&compression,&audibility})smoother->reset(sampleRate,seconds);
         }
     };
+    std::array<BandParameterPointers,5> bandParameterPointers{};
     std::array<BandSmoothers,5> bandSmoothers;
     juce::SmoothedValue<float> inputGain,outputGain,wet,stereoLinkSmoother,masterBypassSmoother;
     double sampleRate=48000.0;

@@ -46,7 +46,6 @@ private:
     std::array<std::atomic<float>,analysisFrameSize> analysisInputLeftSamples{},analysisInputRightSamples{},analysisOutputLeftSamples{},analysisOutputRightSamples{};
     std::atomic<std::uint64_t> analysisPublishedSamples{0};
     std::uint64_t analysisWritePosition=0;
-    juce::AudioBuffer<float> dryBuffer;
     struct BandSmoothers {
         juce::SmoothedValue<float> threshold,ratio,attack,release,knee,makeup,mix,sidechainHp,compression,audibility;
         void reset(double sampleRate,double seconds) {

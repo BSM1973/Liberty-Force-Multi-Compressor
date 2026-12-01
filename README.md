@@ -8,7 +8,7 @@ Liberty multiband dynamics plug-in built with JUCE 8. The initial native build t
 - Clean Digital, Vintage VCA, FET, Opto, Vari-Mu and Adaptive compression response choices, globally and per band.
 - Per-band threshold, ratio, attack, release, knee, makeup, wet mix, solo, mute, bypass and sidechain high-pass controls.
 - Stereo, dual-mono and mid/side modes; host automation and state recall through JUCE APVTS.
-- 100 named factory programs and user preset XML save/load.
+- 100 distinct factory programs organized by source and compression character, plus separately saved user preset XML files.
 - GitHub Actions builds macOS ARM64 AU/VST3 and Windows x64 VST3 artifacts and runs the DSP quality test.
 
 The interface opens at the dimensions of the supplied 2048 × 1365 reference and can be resized. Oversampling currently remains at 1x.

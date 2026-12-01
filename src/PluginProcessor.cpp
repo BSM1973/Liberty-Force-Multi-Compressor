@@ -67,10 +67,50 @@ void ForceMultiCompressorAudioProcessor::processBlock(juce::AudioBuffer<float>& 
 }
 
 void ForceMultiCompressorAudioProcessor::applyPreset(int index){
-    const float variation=static_cast<float>((index*13)%31)/10.0f;const int circuit=(index/10)%6;
-    setParameter("circuit",static_cast<float>(circuit));setParameter("bands",index%3==0?1.0f:index%3==1?0.0f:2.0f);
-    for(int b=0;b<5;++b){auto p=bandPrefix(b);setParameter(p+"threshold",-18.0f-variation);setParameter(p+"ratio",2.0f+static_cast<float>((index+b)%6));setParameter(p+"attack",5.0f+static_cast<float>((index*3+b*7)%45));setParameter(p+"release",80.0f+static_cast<float>((index*17+b*29)%300));setParameter(p+"knee",(index%2)?6.0f:3.0f);setParameter(p+"makeup",variation*.35f);setParameter(p+"mix",100.0f);setParameter(p+"circuit",static_cast<float>(circuit));}
-    currentProgram=index;
+    static constexpr float thresholdBase[]={-22.0f,-14.0f,-17.0f,-20.0f,-21.0f,-24.0f,-23.0f,-16.0f,-14.0f,-19.0f};
+    static constexpr float ratioBase[]={3.2f,4.0f,4.5f,3.0f,2.5f,2.3f,2.2f,2.0f,1.8f,2.8f};
+    static constexpr float attackBase[]={8.0f,4.0f,3.0f,8.0f,7.0f,12.0f,10.0f,20.0f,30.0f,4.0f};
+    static constexpr float releaseBase[]={95.0f,90.0f,70.0f,120.0f,100.0f,160.0f,140.0f,180.0f,220.0f,100.0f};
+    static constexpr int bandChoices[]={1,1,0,0,0,0,0,1,1,1};
+    static constexpr int circuitByFlavor[]={0,1,2,3,0,4,5,0,4,5};
+    static constexpr float flavorRatio[]={0.80f,0.65f,1.35f,1.0f,0.95f,1.50f,1.20f,0.70f,1.15f,0.95f};
+    static constexpr float flavorAttack[]={1.0f,1.6f,0.65f,1.2f,0.85f,0.45f,0.8f,1.8f,1.7f,1.0f};
+    static constexpr float flavorRelease[]={1.0f,1.5f,0.70f,1.2f,0.9f,0.7f,1.1f,1.7f,1.8f,1.3f};
+    static constexpr float flavorThreshold[]={0.0f,2.0f,-3.0f,-1.0f,0.0f,-2.0f,1.0f,1.0f,-1.0f,-1.0f};
+    static constexpr float flavorKnee[]={6.0f,12.0f,2.0f,8.0f,5.0f,1.0f,8.0f,10.0f,3.0f,12.0f};
+    static constexpr float flavorMix[]={100.0f,82.0f,100.0f,100.0f,100.0f,100.0f,92.0f,78.0f,90.0f,86.0f};
+    static constexpr float crossover1[]={120.0f,90.0f,100.0f,120.0f,140.0f,180.0f,150.0f,120.0f,120.0f,100.0f};
+    static constexpr float crossover2[]={1000.0f,800.0f,900.0f,900.0f,1000.0f,1200.0f,1200.0f,1000.0f,1000.0f,800.0f};
+    static constexpr float crossover3[]={5000.0f,5000.0f,4500.0f,5000.0f,6000.0f,7000.0f,7500.0f,6000.0f,6500.0f,5000.0f};
+    static constexpr float stereoLinkBySource[]={85.0f,65.0f,80.0f,85.0f,90.0f,100.0f,100.0f,100.0f,100.0f,100.0f};
+    static constexpr float bandThresholdOffset[]={-3.0f,-1.0f,0.0f,1.0f,2.0f};
+    const int preset=std::clamp(index,0,99);
+    const int source=preset/10, flavor=preset%10, circuit=circuitByFlavor[flavor];
+    setParameter("circuit",static_cast<float>(circuit));
+    setParameter("bands",static_cast<float>(bandChoices[source]));
+    setParameter("slope",static_cast<float>((flavor==2||flavor==5)?2:(flavor==0||flavor==7?1:0)));
+    setParameter("cross1",crossover1[source]);setParameter("cross2",crossover2[source]);setParameter("cross3",crossover3[source]);setParameter("cross4",10000.0f);
+    setParameter("stereoLink",stereoLinkBySource[source]);setParameter("wet",100.0f);
+    const float ratio=ratioBase[source]*flavorRatio[flavor];
+    const float attack=attackBase[source]*flavorAttack[flavor];
+    const float release=releaseBase[source]*flavorRelease[flavor];
+    for(int b=0;b<5;++b){
+        const auto p=bandPrefix(b);
+        const float bandOffset=bandThresholdOffset[b];
+        setParameter(p+"enabled",1.0f);setParameter(p+"solo",0.0f);setParameter(p+"mute",0.0f);setParameter(p+"bypass",0.0f);
+        setParameter(p+"threshold",std::clamp(thresholdBase[source]+flavorThreshold[flavor]+bandOffset,-60.0f,0.0f));
+        setParameter(p+"ratio",std::clamp(ratio+(b==0?0.35f:b==4?-0.25f:0.0f),1.0f,20.0f));
+        setParameter(p+"attack",std::clamp(attack*(1.0f+0.12f*b),0.1f,200.0f));
+        setParameter(p+"release",std::clamp(release*(1.0f+0.08f*b),5.0f,1000.0f));
+        setParameter(p+"knee",flavorKnee[flavor]);
+        setParameter(p+"makeup",std::clamp((thresholdBase[source]+18.0f)*-0.18f+(flavor==2||flavor==5?1.0f:0.0f),-24.0f,24.0f));
+        setParameter(p+"mix",flavorMix[flavor]);
+        setParameter(p+"circuit",static_cast<float>(circuit));
+        const bool sidechain=(source==1||source==2||source==3)&&b>0&&b<4;
+        setParameter(p+"scHPOn",sidechain?1.0f:0.0f);
+        setParameter(p+"scHP",source==2?80.0f:source==1?60.0f:100.0f);
+    }
+    currentProgram=preset;
 }
 void ForceMultiCompressorAudioProcessor::setCurrentProgram(int index){applyPreset(std::clamp(index,0,99));}
 const juce::String ForceMultiCompressorAudioProcessor::getProgramName(int index){const auto names=force::factoryPresetNames();return names[static_cast<size_t>(std::clamp(index,0,99))];}

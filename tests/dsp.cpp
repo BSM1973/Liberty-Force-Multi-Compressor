@@ -27,6 +27,19 @@ int main(){
             }
         }
     }
+    unsigned int randomState=0x51A7C0DEu;
+    for(int test=0;test<20000;++test){
+        std::array<float,4> requested{};
+        for(auto& frequency:requested){randomState=randomState*1664525u+1013904223u;frequency=static_cast<float>(randomState%4000001u)*.01f-5000.0f;}
+        for(int splitCount=2;splitCount<=4;++splitCount){
+            const auto constrained=force::constrainCrossovers(requested,splitCount);
+            for(int i=0;i<splitCount;++i){
+                const float frequency=constrained[static_cast<size_t>(i)];
+                if(!std::isfinite(frequency)||frequency<20.0f||frequency>20000.0f){std::cerr<<"Random crossover request escaped the finite audio range\\n";return 6;}
+                if(i>0){const float minimumGap=std::max(1.0f,constrained[static_cast<size_t>(i-1)]*.01f);if(frequency+0.001f<constrained[static_cast<size_t>(i-1)]+minimumGap){std::cerr<<"Random crossover request produced overlapping bands\\n";return 6;}}
+            }
+        }
+    }
     force::Compressor comp;double before=0,after=0;
     for(int n=0;n<sr/2;++n){float x=.8f*std::sin(2.0*3.141592653589793*100.0*n/sr);float y=comp.process(x,x,sr,-18,4,5,80,6,0,1,20,force::Circuit::clean);if(n>sr/10){before+=x*x;after+=y*y;}}
     if(!(after<before)){std::cerr<<"Compressor did not reduce a signal above threshold\n";return 2;}

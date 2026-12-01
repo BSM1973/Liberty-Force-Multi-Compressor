@@ -38,7 +38,7 @@ private:
     static constexpr size_t spectrumBinCount=64;
     juce::dsp::FFT spectrumFft{11};
     juce::dsp::WindowingFunction<float> spectrumWindow{spectrumSize,juce::dsp::WindowingFunction<float>::hann,false};
-    std::array<float,spectrumSize*2> inputFftData{},outputFftData{};
+    std::array<float,spectrumSize*2> inputLeftFftData{},inputRightFftData{},outputLeftFftData{},outputRightFftData{};
     std::array<float,spectrumBinCount> inputSpectrumDb{},outputSpectrumDb{};
     ForceLookAndFeel look;
     FrequencyDisplay graph;

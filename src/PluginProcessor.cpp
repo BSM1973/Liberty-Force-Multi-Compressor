@@ -27,7 +27,7 @@ bool ForceMultiCompressorAudioProcessor::isBusesLayoutSupported(const BusesLayou
 float ForceMultiCompressorAudioProcessor::value(const juce::String& id) const noexcept {if(auto* p=state.getRawParameterValue(id))return p->load(std::memory_order_relaxed);return 0.0f;}
 bool ForceMultiCompressorAudioProcessor::enabled(const juce::String& id) const noexcept{return value(id)>=.5f;}
 void ForceMultiCompressorAudioProcessor::setParameter(const juce::String& id,float v){if(auto* p=state.getParameter(id))p->setValueNotifyingHost(p->convertTo0to1(v));}
-void ForceMultiCompressorAudioProcessor::prepareToPlay(double sr,int maxBlock){sampleRate=sr;dryBuffer.setSize(2,maxBlock);inputGain.reset(sr,.02);outputGain.reset(sr,.02);wet.reset(sr,.02);inputGain.setCurrentAndTargetValue(1);outputGain.setCurrentAndTargetValue(1);wet.setCurrentAndTargetValue(1);configuredCrossoverHz.fill(-1.0f);configuredCrossoverOrder=-1;analysisWritePosition=0;analysisPublishedSamples.store(0,std::memory_order_relaxed);for(auto& x:analysisInputSamples)x.store(0.0f,std::memory_order_relaxed);for(auto& x:analysisOutputSamples)x.store(0.0f,std::memory_order_relaxed);for(auto& channel:crossovers)for(auto& x:channel)x.reset();for(auto& band:compressors)for(auto& c:band)c.reset();}
+void ForceMultiCompressorAudioProcessor::prepareToPlay(double sr,int maxBlock){sampleRate=sr;dryBuffer.setSize(2,maxBlock);inputGain.reset(sr,.02);outputGain.reset(sr,.02);wet.reset(sr,.02);inputGain.setCurrentAndTargetValue(1);outputGain.setCurrentAndTargetValue(1);wet.setCurrentAndTargetValue(1);configuredCrossoverHz.fill(-1.0f);configuredCrossoverOrder=-1;analysisWritePosition=0;analysisPublishedSamples.store(0,std::memory_order_relaxed);for(auto& x:analysisInputLeftSamples)x.store(0.0f,std::memory_order_relaxed);for(auto& x:analysisInputRightSamples)x.store(0.0f,std::memory_order_relaxed);for(auto& x:analysisOutputLeftSamples)x.store(0.0f,std::memory_order_relaxed);for(auto& x:analysisOutputRightSamples)x.store(0.0f,std::memory_order_relaxed);for(auto& channel:crossovers)for(auto& x:channel)x.reset();for(auto& band:compressors)for(auto& c:band)c.reset();}
 void ForceMultiCompressorAudioProcessor::releaseResources(){dryBuffer.setSize(0,0);}
 void ForceMultiCompressorAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,juce::MidiBuffer& midi){
     juce::ScopedNoDenormals noDenormals;(void)midi;
@@ -47,7 +47,7 @@ void ForceMultiCompressorAudioProcessor::processBlock(juce::AudioBuffer<float>& 
     inputGain.setTargetValue(inTarget);outputGain.setTargetValue(outTarget);wet.setTargetValue(wetTarget);
     const bool midSide=static_cast<int>(value("channelMode"))==2;
     for(int n=0;n<samples;++n){
-        float dry[2]={buffer.getSample(0,n),channels>1?buffer.getSample(1,n):0.0f};const float analysisInput=(dry[0]+dry[1])*.5f;inPeak=std::max(inPeak,std::max(std::abs(dry[0]),std::abs(dry[1])));
+        float dry[2]={buffer.getSample(0,n),channels>1?buffer.getSample(1,n):0.0f};inPeak=std::max(inPeak,std::max(std::abs(dry[0]),std::abs(dry[1])));
         const float inputLevel=inputGain.getNextValue();
         float x[2]={dry[0]*inputLevel,dry[1]*inputLevel};
         if(midSide&&channels>1){const float l=x[0],r=x[1];x[0]=(l+r)*.70710678f;x[1]=(l-r)*.70710678f;}
@@ -59,18 +59,18 @@ void ForceMultiCompressorAudioProcessor::processBlock(juce::AudioBuffer<float>& 
             reduction[b]=std::max(reduction[b],compressors[b][0].gainReductionDb);
         }
         if(midSide&&channels>1){const float m=summed[0],s=summed[1];summed[0]=(m+s)*.70710678f;summed[1]=(m-s)*.70710678f;}
-        const float amount=wet.getNextValue(),gain=outputGain.getNextValue();float analysisOutput=0.0f;for(int ch=0;ch<channels;++ch){const float processed=(dry[ch]*(1.0f-amount)+summed[ch]*amount)*gain;const float y=masterBypass?dry[ch]:processed;buffer.setSample(ch,n,y);outPeak=std::max(outPeak,std::abs(y));if(ch==0)analysisOutput=y;}const auto analysisIndex=static_cast<size_t>((analysisStart+static_cast<std::uint64_t>(n))&(analysisFrameSize-1));analysisInputSamples[analysisIndex].store(analysisInput,std::memory_order_relaxed);analysisOutputSamples[analysisIndex].store(analysisOutput,std::memory_order_relaxed);
+        const float amount=wet.getNextValue(),gain=outputGain.getNextValue();float analysisOutputLeft=0.0f,analysisOutputRight=0.0f;for(int ch=0;ch<channels;++ch){const float processed=(dry[ch]*(1.0f-amount)+summed[ch]*amount)*gain;const float y=masterBypass?dry[ch]:processed;buffer.setSample(ch,n,y);outPeak=std::max(outPeak,std::abs(y));if(ch==0)analysisOutputLeft=y;else analysisOutputRight=y;}if(channels==1)analysisOutputRight=analysisOutputLeft;const auto analysisIndex=static_cast<size_t>((analysisStart+static_cast<std::uint64_t>(n))&(analysisFrameSize-1));analysisInputLeftSamples[analysisIndex].store(dry[0],std::memory_order_relaxed);analysisInputRightSamples[analysisIndex].store(channels>1?dry[1]:dry[0],std::memory_order_relaxed);analysisOutputLeftSamples[analysisIndex].store(analysisOutputLeft,std::memory_order_relaxed);analysisOutputRightSamples[analysisIndex].store(analysisOutputRight,std::memory_order_relaxed);
     }
     analysisWritePosition+=static_cast<std::uint64_t>(samples);analysisPublishedSamples.store(analysisWritePosition,std::memory_order_release);inputMeter.store(inPeak,std::memory_order_relaxed);outputMeter.store(outPeak,std::memory_order_relaxed);for(int b=0;b<5;++b){bandInputMeters[static_cast<size_t>(b)].store(bandInputPeak[static_cast<size_t>(b)],std::memory_order_relaxed);bandOutputMeters[static_cast<size_t>(b)].store(bandOutputPeak[static_cast<size_t>(b)],std::memory_order_relaxed);reductionMeters[static_cast<size_t>(b)].store(reduction[static_cast<size_t>(b)],std::memory_order_relaxed);}
     (void)globalCircuit;
 }
 
-bool ForceMultiCompressorAudioProcessor::copyRecentAnalysisBlock(float* input,float* output,int numSamples) const noexcept{
-    if(input==nullptr||output==nullptr||numSamples!=analysisFrameSize)return false;
+bool ForceMultiCompressorAudioProcessor::copyRecentAnalysisBlock(float* inputLeft,float* inputRight,float* outputLeft,float* outputRight,int numSamples) const noexcept{
+    if(inputLeft==nullptr||inputRight==nullptr||outputLeft==nullptr||outputRight==nullptr||numSamples!=analysisFrameSize)return false;
     const auto end=analysisPublishedSamples.load(std::memory_order_acquire);
     if(end<static_cast<std::uint64_t>(analysisFrameSize))return false;
     const auto start=end-static_cast<std::uint64_t>(analysisFrameSize);
-    for(int i=0;i<analysisFrameSize;++i){const auto index=static_cast<size_t>((start+static_cast<std::uint64_t>(i))&(analysisFrameSize-1));input[i]=analysisInputSamples[index].load(std::memory_order_relaxed);output[i]=analysisOutputSamples[index].load(std::memory_order_relaxed);}
+    for(int i=0;i<analysisFrameSize;++i){const auto index=static_cast<size_t>((start+static_cast<std::uint64_t>(i))&(analysisFrameSize-1));inputLeft[i]=analysisInputLeftSamples[index].load(std::memory_order_relaxed);inputRight[i]=analysisInputRightSamples[index].load(std::memory_order_relaxed);outputLeft[i]=analysisOutputLeftSamples[index].load(std::memory_order_relaxed);outputRight[i]=analysisOutputRightSamples[index].load(std::memory_order_relaxed);}
     return true;
 }
 

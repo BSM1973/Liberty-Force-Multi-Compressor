@@ -103,24 +103,27 @@ void ForceMultiCompressorAudioProcessorEditor::resized(){
 }
 
 void ForceMultiCompressorAudioProcessorEditor::timerCallback(){
-    std::array<float,spectrumSize> inputSamples{},outputSamples{};
-    if(processor.copyRecentAnalysisBlock(inputSamples.data(),outputSamples.data(),spectrumSize)){
-        inputFftData.fill(0.0f);outputFftData.fill(0.0f);
-        std::copy(inputSamples.begin(),inputSamples.end(),inputFftData.begin());
-        std::copy(outputSamples.begin(),outputSamples.end(),outputFftData.begin());
-        spectrumWindow.multiplyWithWindowingTable(inputFftData.data(),spectrumSize);
-        spectrumWindow.multiplyWithWindowingTable(outputFftData.data(),spectrumSize);
-        spectrumFft.performFrequencyOnlyForwardTransform(inputFftData.data());
-        spectrumFft.performFrequencyOnlyForwardTransform(outputFftData.data());
+    std::array<float,spectrumSize> inputLeft{},inputRight{},outputLeft{},outputRight{};
+    if(processor.copyRecentAnalysisBlock(inputLeft.data(),inputRight.data(),outputLeft.data(),outputRight.data(),spectrumSize)){
+        inputLeftFftData.fill(0.0f);inputRightFftData.fill(0.0f);outputLeftFftData.fill(0.0f);outputRightFftData.fill(0.0f);
+        std::copy(inputLeft.begin(),inputLeft.end(),inputLeftFftData.begin());std::copy(inputRight.begin(),inputRight.end(),inputRightFftData.begin());
+        std::copy(outputLeft.begin(),outputLeft.end(),outputLeftFftData.begin());std::copy(outputRight.begin(),outputRight.end(),outputRightFftData.begin());
+        spectrumWindow.multiplyWithWindowingTable(inputLeftFftData.data(),spectrumSize);spectrumWindow.multiplyWithWindowingTable(inputRightFftData.data(),spectrumSize);
+        spectrumWindow.multiplyWithWindowingTable(outputLeftFftData.data(),spectrumSize);spectrumWindow.multiplyWithWindowingTable(outputRightFftData.data(),spectrumSize);
+        spectrumFft.performFrequencyOnlyForwardTransform(inputLeftFftData.data());spectrumFft.performFrequencyOnlyForwardTransform(inputRightFftData.data());
+        spectrumFft.performFrequencyOnlyForwardTransform(outputLeftFftData.data());spectrumFft.performFrequencyOnlyForwardTransform(outputRightFftData.data());
         const float sr=static_cast<float>(std::max(8000.0,processor.getSampleRate()));
         const float maxFrequency=std::min(20000.0f,sr*.48f);
         for(size_t i=0;i<spectrumBinCount;++i){
             const float proportion=static_cast<float>(i)/static_cast<float>(spectrumBinCount-1);
             const float frequency=20.0f*std::pow(maxFrequency/20.0f,proportion);
             const int bin=std::clamp(static_cast<int>(std::round(frequency*spectrumSize/sr)),1,spectrumSize/2-1);
-            float inputMagnitude=0.0f,outputMagnitude=0.0f;int count=0;
-            for(int offset=-1;offset<=1;++offset){const int k=std::clamp(bin+offset,1,spectrumSize/2-1);inputMagnitude+=inputFftData[static_cast<size_t>(k)];outputMagnitude+=outputFftData[static_cast<size_t>(k)];++count;}
-            inputMagnitude*=4.0f/(spectrumSize*count);outputMagnitude*=4.0f/(spectrumSize*count);
+            float inputLeftMagnitude=0.0f,inputRightMagnitude=0.0f,outputLeftMagnitude=0.0f,outputRightMagnitude=0.0f;int count=0;
+            for(int offset=-1;offset<=1;++offset){const int k=std::clamp(bin+offset,1,spectrumSize/2-1);const auto index=static_cast<size_t>(k);inputLeftMagnitude+=inputLeftFftData[index];inputRightMagnitude+=inputRightFftData[index];outputLeftMagnitude+=outputLeftFftData[index];outputRightMagnitude+=outputRightFftData[index];++count;}
+            const float scale=4.0f/(spectrumSize*count);
+            inputLeftMagnitude*=scale;inputRightMagnitude*=scale;outputLeftMagnitude*=scale;outputRightMagnitude*=scale;
+            const float inputMagnitude=std::sqrt((inputLeftMagnitude*inputLeftMagnitude+inputRightMagnitude*inputRightMagnitude)*.5f);
+            const float outputMagnitude=std::sqrt((outputLeftMagnitude*outputLeftMagnitude+outputRightMagnitude*outputRightMagnitude)*.5f);
             const float inputDb=std::clamp(20.0f*std::log10(std::max(inputMagnitude,1.0e-6f)),-72.0f,0.0f);
             const float outputDb=std::clamp(20.0f*std::log10(std::max(outputMagnitude,1.0e-6f)),-72.0f,0.0f);
             inputSpectrumDb[i]=inputSpectrumDb[i]*.55f+inputDb*.45f;

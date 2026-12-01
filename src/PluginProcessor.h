@@ -29,7 +29,7 @@ public:
     void setStateInformation(const void*,int) override;
     APVTS state;
     static constexpr int analysisFrameSize=2048;
-    bool copyRecentAnalysisBlock(float* input,float* output,int numSamples) const noexcept;
+    bool copyRecentAnalysisBlock(float* inputLeft,float* inputRight,float* outputLeft,float* outputRight,int numSamples) const noexcept;
     std::atomic<float> inputMeter{0},outputMeter{0};
     std::array<std::atomic<float>,5> bandInputMeters{},bandOutputMeters{},reductionMeters{};
     static juce::String bandId(int,const char*);
@@ -43,7 +43,7 @@ private:
     std::array<float,4> configuredCrossoverHz{-1.0f,-1.0f,-1.0f,-1.0f};
     int configuredCrossoverOrder=-1;
     std::array<std::array<force::Compressor,2>,5> compressors{};
-    std::array<std::atomic<float>,analysisFrameSize> analysisInputSamples{},analysisOutputSamples{};
+    std::array<std::atomic<float>,analysisFrameSize> analysisInputLeftSamples{},analysisInputRightSamples{},analysisOutputLeftSamples{},analysisOutputRightSamples{};
     std::atomic<std::uint64_t> analysisPublishedSamples{0};
     std::uint64_t analysisWritePosition=0;
     juce::AudioBuffer<float> dryBuffer;

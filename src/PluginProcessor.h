@@ -47,7 +47,14 @@ private:
     std::atomic<std::uint64_t> analysisPublishedSamples{0};
     std::uint64_t analysisWritePosition=0;
     juce::AudioBuffer<float> dryBuffer;
-    juce::SmoothedValue<float> inputGain,outputGain,wet;
+    struct BandSmoothers {
+        juce::SmoothedValue<float> threshold,ratio,attack,release,knee,makeup,mix,sidechainHp,compression,audibility;
+        void reset(double sampleRate,double seconds) {
+            for(auto* smoother:{&threshold,&ratio,&attack,&release,&knee,&makeup,&mix,&sidechainHp,&compression,&audibility})smoother->reset(sampleRate,seconds);
+        }
+    };
+    std::array<BandSmoothers,5> bandSmoothers;
+    juce::SmoothedValue<float> inputGain,outputGain,wet,stereoLinkSmoother,masterBypassSmoother;
     double sampleRate=48000.0;
     std::atomic<int> currentProgram{0};
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ForceMultiCompressorAudioProcessor)

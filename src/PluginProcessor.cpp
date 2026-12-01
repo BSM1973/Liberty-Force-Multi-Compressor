@@ -34,6 +34,7 @@ void ForceMultiCompressorAudioProcessor::releaseResources(){}
 void ForceMultiCompressorAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,juce::MidiBuffer& midi){
     juce::ScopedNoDenormals noDenormals;(void)midi;
     const int channels=std::min(2,buffer.getNumChannels()),samples=buffer.getNumSamples();if(channels==0)return;
+    std::array<float*,2> channelData{};for(int ch=0;ch<channels;++ch)channelData[static_cast<size_t>(ch)]=buffer.getWritePointer(ch);
     for(int ch=channels;ch<buffer.getNumChannels();++ch)buffer.clear(ch,0,samples);
     const int bandCount=std::clamp(static_cast<int>(value("bands"))+3,3,5);
     const int splitCount=bandCount-1;const float linkTarget=static_cast<int>(value("channelMode"))==1?0.0f:value("stereoLink")*.01f;stereoLinkSmoother.setTargetValue(linkTarget);masterBypassSmoother.setTargetValue(enabled("bypass")?1.0f:0.0f);const int splitOrder=static_cast<int>(value("slope"))+1;
@@ -48,7 +49,7 @@ void ForceMultiCompressorAudioProcessor::processBlock(juce::AudioBuffer<float>& 
     inputGain.setTargetValue(inTarget);outputGain.setTargetValue(outTarget);wet.setTargetValue(wetTarget);
     const bool midSide=static_cast<int>(value("channelMode"))==2;
     for(int n=0;n<samples;++n){
-        float dry[2]={buffer.getSample(0,n),channels>1?buffer.getSample(1,n):0.0f};inPeak=std::max(inPeak,std::max(std::abs(dry[0]),std::abs(dry[1])));
+        float dry[2]={channelData[0][n],channels>1?channelData[1][n]:0.0f};inPeak=std::max(inPeak,std::max(std::abs(dry[0]),std::abs(dry[1])));
         const float inputLevel=inputGain.getNextValue();
         float x[2]={dry[0]*inputLevel,dry[1]*inputLevel};
         if(midSide&&channels>1){const float l=x[0],r=x[1];x[0]=(l+r)*.70710678f;x[1]=(l-r)*.70710678f;}
@@ -61,7 +62,7 @@ void ForceMultiCompressorAudioProcessor::processBlock(juce::AudioBuffer<float>& 
             for(int ch=0;ch<channels;++ch)reduction[b]=std::max(reduction[b],compressors[b][ch].gainReductionDb*compression);
         }
         if(midSide&&channels>1){const float m=summed[0],s=summed[1];summed[0]=(m+s)*.70710678f;summed[1]=(m-s)*.70710678f;}
-        const float amount=wet.getNextValue(),gain=outputGain.getNextValue(),masterBypass=masterBypassSmoother.getNextValue();float analysisOutputLeft=0.0f,analysisOutputRight=0.0f;for(int ch=0;ch<channels;++ch){const float processed=(dry[ch]*(1.0f-amount)+summed[ch]*amount)*gain;const float y=processed*(1.0f-masterBypass)+dry[ch]*masterBypass;buffer.setSample(ch,n,y);outPeak=std::max(outPeak,std::abs(y));if(ch==0)analysisOutputLeft=y;else analysisOutputRight=y;}if(channels==1)analysisOutputRight=analysisOutputLeft;const auto analysisIndex=static_cast<size_t>((analysisStart+static_cast<std::uint64_t>(n))&(analysisFrameSize-1));analysisInputLeftSamples[analysisIndex].store(dry[0],std::memory_order_relaxed);analysisInputRightSamples[analysisIndex].store(channels>1?dry[1]:dry[0],std::memory_order_relaxed);analysisOutputLeftSamples[analysisIndex].store(analysisOutputLeft,std::memory_order_relaxed);analysisOutputRightSamples[analysisIndex].store(analysisOutputRight,std::memory_order_relaxed);
+        const float amount=wet.getNextValue(),gain=outputGain.getNextValue(),masterBypass=masterBypassSmoother.getNextValue();float analysisOutputLeft=0.0f,analysisOutputRight=0.0f;for(int ch=0;ch<channels;++ch){const float processed=(dry[ch]*(1.0f-amount)+summed[ch]*amount)*gain;const float y=processed*(1.0f-masterBypass)+dry[ch]*masterBypass;channelData[static_cast<size_t>(ch)][n]=y;outPeak=std::max(outPeak,std::abs(y));if(ch==0)analysisOutputLeft=y;else analysisOutputRight=y;}if(channels==1)analysisOutputRight=analysisOutputLeft;const auto analysisIndex=static_cast<size_t>((analysisStart+static_cast<std::uint64_t>(n))&(analysisFrameSize-1));analysisInputLeftSamples[analysisIndex].store(dry[0],std::memory_order_relaxed);analysisInputRightSamples[analysisIndex].store(channels>1?dry[1]:dry[0],std::memory_order_relaxed);analysisOutputLeftSamples[analysisIndex].store(analysisOutputLeft,std::memory_order_relaxed);analysisOutputRightSamples[analysisIndex].store(analysisOutputRight,std::memory_order_relaxed);
     }
     analysisWritePosition+=static_cast<std::uint64_t>(samples);analysisPublishedSamples.store(analysisWritePosition,std::memory_order_release);auto accumulatePeak=[](std::atomic<float>& meter,float peak){float current=meter.load(std::memory_order_relaxed);while(current<peak&&!meter.compare_exchange_weak(current,peak,std::memory_order_relaxed,std::memory_order_relaxed)){}};accumulatePeak(inputMeter,inPeak);accumulatePeak(outputMeter,outPeak);for(int b=0;b<5;++b){const auto index=static_cast<size_t>(b);accumulatePeak(bandInputMeters[index],bandInputPeak[index]);accumulatePeak(bandOutputMeters[index],bandOutputPeak[index]);accumulatePeak(reductionMeters[index],reduction[index]);}
     (void)globalCircuit;

@@ -27,7 +27,7 @@ bool ForceMultiCompressorAudioProcessor::isBusesLayoutSupported(const BusesLayou
 float ForceMultiCompressorAudioProcessor::value(const juce::String& id) const noexcept {if(auto* p=state.getRawParameterValue(id))return p->load(std::memory_order_relaxed);return 0.0f;}
 bool ForceMultiCompressorAudioProcessor::enabled(const juce::String& id) const noexcept{return value(id)>=.5f;}
 void ForceMultiCompressorAudioProcessor::setParameter(const juce::String& id,float v){if(auto* p=state.getParameter(id))p->setValueNotifyingHost(p->convertTo0to1(v));}
-void ForceMultiCompressorAudioProcessor::prepareToPlay(double sr,int maxBlock){sampleRate=sr;dryBuffer.setSize(2,maxBlock);inputGain.reset(sr,.02);outputGain.reset(sr,.02);wet.reset(sr,.02);inputGain.setCurrentAndTargetValue(1);outputGain.setCurrentAndTargetValue(1);wet.setCurrentAndTargetValue(1);for(auto& channel:crossovers)for(auto& x:channel)x.reset();for(auto& band:compressors)for(auto& c:band)c.reset();}
+void ForceMultiCompressorAudioProcessor::prepareToPlay(double sr,int maxBlock){sampleRate=sr;dryBuffer.setSize(2,maxBlock);inputGain.reset(sr,.02);outputGain.reset(sr,.02);wet.reset(sr,.02);inputGain.setCurrentAndTargetValue(1);outputGain.setCurrentAndTargetValue(1);wet.setCurrentAndTargetValue(1);configuredCrossoverHz.fill(-1.0f);configuredCrossoverOrder=-1;for(auto& channel:crossovers)for(auto& x:channel)x.reset();for(auto& band:compressors)for(auto& c:band)c.reset();}
 void ForceMultiCompressorAudioProcessor::releaseResources(){dryBuffer.setSize(0,0);}
 void ForceMultiCompressorAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,juce::MidiBuffer& midi){
     juce::ScopedNoDenormals noDenormals;(void)midi;
@@ -37,7 +37,8 @@ void ForceMultiCompressorAudioProcessor::processBlock(juce::AudioBuffer<float>& 
     for(int ch=channels;ch<buffer.getNumChannels();++ch)buffer.clear(ch,0,samples);
     const int bandCount=std::clamp(static_cast<int>(value("bands"))+3,3,5);
     const int splitCount=bandCount-1;const float link=static_cast<int>(value("channelMode"))==1?0.0f:value("stereoLink")*.01f;const int splitOrder=static_cast<int>(value("slope"))+1;
-    for(int s=0;s<splitCount;++s)for(int ch=0;ch<channels;++ch)crossovers[s][ch].set(value(crossId(s)),sampleRate,splitOrder);
+    for(int s=0;s<splitCount;++s){const float frequency=value(crossId(s));if(configuredCrossoverOrder!=splitOrder||configuredCrossoverHz[static_cast<size_t>(s)]!=frequency){for(int ch=0;ch<channels;++ch)crossovers[s][ch].set(frequency,sampleRate,splitOrder);configuredCrossoverHz[static_cast<size_t>(s)]=frequency;}}
+    configuredCrossoverOrder=splitOrder;
     const auto globalCircuit=static_cast<int>(value("circuit"));
     static constexpr force::Circuit circuits[]={force::Circuit::clean,force::Circuit::vca,force::Circuit::fet,force::Circuit::opto,force::Circuit::variMu,force::Circuit::adaptive};
     bool anySolo=false;for(int b=0;b<bandCount;++b)anySolo|=enabled(bandId(b,"solo"));
@@ -47,7 +48,8 @@ void ForceMultiCompressorAudioProcessor::processBlock(juce::AudioBuffer<float>& 
     const bool midSide=static_cast<int>(value("channelMode"))==2;
     for(int n=0;n<samples;++n){
         float dry[2]={buffer.getSample(0,n),channels>1?buffer.getSample(1,n):0.0f};inPeak=std::max(inPeak,std::max(std::abs(dry[0]),std::abs(dry[1])));
-        float x[2]={dry[0]*inputGain.getNextValue(),dry[1]*inputGain.getNextValue()};
+        const float inputLevel=inputGain.getNextValue();
+        float x[2]={dry[0]*inputLevel,dry[1]*inputLevel};
         if(midSide&&channels>1){const float l=x[0],r=x[1];x[0]=(l+r)*.70710678f;x[1]=(l-r)*.70710678f;}
         float bands[5][2]{};
         for(int ch=0;ch<channels;++ch){float remainder=x[ch];for(int s=0;s<splitCount;++s){float low=0,high=0;crossovers[s][ch].process(remainder,low,high);bands[s][ch]=low;remainder=high;}bands[bandCount-1][ch]=remainder;}
@@ -74,5 +76,4 @@ void ForceMultiCompressorAudioProcessor::setCurrentProgram(int index){applyPrese
 const juce::String ForceMultiCompressorAudioProcessor::getProgramName(int index){const auto names=force::factoryPresetNames();return names[static_cast<size_t>(std::clamp(index,0,99))];}
 void ForceMultiCompressorAudioProcessor::getStateInformation(juce::MemoryBlock& dest){auto xml=state.copyState().createXml();copyXmlToBinary(*xml,dest);}
 void ForceMultiCompressorAudioProcessor::setStateInformation(const void* data,int size){if(auto xml=getXmlFromBinary(data,size))if(xml->hasTagName(state.state.getType()))state.replaceState(juce::ValueTree::fromXml(*xml));}
-juce::AudioProcessorEditor* ForceMultiCompressorAudioProcessor::createEditor(){return new ForceMultiCompressorAudioProcessorEditor(*this);}
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter(){return new ForceMultiCompressorAudioProcessor();}

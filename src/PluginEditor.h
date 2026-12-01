@@ -81,5 +81,6 @@ private:
     juce::Label circuitLabel,bandsLabel,slopeLabel;
     juce::Label presetCaption;
     bool favorite=false;
+    int lastObservedProgram=-1;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ForceMultiCompressorAudioProcessorEditor)
 };

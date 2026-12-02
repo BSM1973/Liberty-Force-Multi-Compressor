@@ -50,7 +50,7 @@ void ForceMultiCompressorAudioProcessor::processBlock(juce::AudioBuffer<float>& 
     inputGain.setTargetValue(inTarget);outputGain.setTargetValue(outTarget);wet.setTargetValue(wetTarget);
     const bool midSide=static_cast<int>(value("channelMode"))==2;
     for(int n=0;n<samples;++n){
-        float dry[2]={channelData[0][n],channels>1?channelData[1][n]:0.0f};inPeak=std::max(inPeak,std::max(std::abs(dry[0]),std::abs(dry[1])));
+        float dry[2]={force::finiteSample(channelData[0][n]),channels>1?force::finiteSample(channelData[1][n]):0.0f};inPeak=std::max(inPeak,std::max(std::abs(dry[0]),std::abs(dry[1])));
         const float inputLevel=inputGain.getNextValue();
         float x[2]={dry[0]*inputLevel,dry[1]*inputLevel};
         if(midSide&&channels>1){const float l=x[0],r=x[1];x[0]=(l+r)*.70710678f;x[1]=(l-r)*.70710678f;}

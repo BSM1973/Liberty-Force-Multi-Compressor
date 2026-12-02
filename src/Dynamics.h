@@ -56,6 +56,7 @@ struct ComplementarySplit {
         for(auto& f:low) f.set(frequency,sampleRate,false);
     }
     void process(float input,float& lowOut,float& highOut) noexcept {
+        if(!std::isfinite(input)){reset();input=0.0f;}
         lowOut=input;
         for(int i=0;i<sections;++i) lowOut=low[static_cast<size_t>(i)].process(lowOut);
         highOut=input-lowOut;

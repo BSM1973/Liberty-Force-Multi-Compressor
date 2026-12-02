@@ -84,5 +84,6 @@ private:
     juce::Label presetCaption;
     bool favorite=false;
     int lastObservedProgram=-1;
+    bool lastObservedFactorySelection=false;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ForceMultiCompressorAudioProcessorEditor)
 };

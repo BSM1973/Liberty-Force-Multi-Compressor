@@ -4,11 +4,11 @@
 #include <array>
 #include <cstdint>
 
-class ForceMultiCompressorAudioProcessor final : public juce::AudioProcessor {
+class ForceMultiCompressorAudioProcessor final : public juce::AudioProcessor, private juce::AudioProcessorParameter::Listener {
 public:
     using APVTS=juce::AudioProcessorValueTreeState;
     ForceMultiCompressorAudioProcessor();
-    ~ForceMultiCompressorAudioProcessor() override=default;
+    ~ForceMultiCompressorAudioProcessor() override;
     void prepareToPlay(double,int) override;
     void releaseResources() override;
     bool isBusesLayoutSupported(const BusesLayout&) const override;
@@ -36,6 +36,8 @@ public:
     std::array<std::atomic<float>,5> bandInputMeters{},bandOutputMeters{},reductionMeters{};
     static juce::String bandId(int,const char*);
 private:
+    void parameterValueChanged(int,float) override;
+    void parameterGestureChanged(int,bool) override{}
     static APVTS::ParameterLayout createParameterLayout();
     float value(const juce::String&) const noexcept;
     bool enabled(const juce::String&) const noexcept;

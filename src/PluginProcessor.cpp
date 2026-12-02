@@ -25,7 +25,10 @@ APVTS::ParameterLayout ForceMultiCompressorAudioProcessor::createParameterLayout
 
 ForceMultiCompressorAudioProcessor::ForceMultiCompressorAudioProcessor():AudioProcessor(BusesProperties().withInput("Input",juce::AudioChannelSet::stereo(),true).withOutput("Output",juce::AudioChannelSet::stereo(),true)),state(*this,nullptr,"FORCE_STATE",createParameterLayout()){
     for(int b=0;b<5;++b){const auto prefix=bandPrefix(b);auto& p=bandParameterPointers[static_cast<size_t>(b)];p.enabled=state.getRawParameterValue(prefix+"enabled");p.bypass=state.getRawParameterValue(prefix+"bypass");p.mute=state.getRawParameterValue(prefix+"mute");p.solo=state.getRawParameterValue(prefix+"solo");p.circuit=state.getRawParameterValue(prefix+"circuit");p.threshold=state.getRawParameterValue(prefix+"threshold");p.ratio=state.getRawParameterValue(prefix+"ratio");p.attack=state.getRawParameterValue(prefix+"attack");p.release=state.getRawParameterValue(prefix+"release");p.knee=state.getRawParameterValue(prefix+"knee");p.makeup=state.getRawParameterValue(prefix+"makeup");p.mix=state.getRawParameterValue(prefix+"mix");p.sidechainOn=state.getRawParameterValue(prefix+"scHPOn");p.sidechainHp=state.getRawParameterValue(prefix+"scHP");}
+    for(auto* parameter:getParameters())parameter->addListener(this);
 }
+ForceMultiCompressorAudioProcessor::~ForceMultiCompressorAudioProcessor(){for(auto* parameter:getParameters())parameter->removeListener(this);}
+void ForceMultiCompressorAudioProcessor::parameterValueChanged(int,float){factoryPresetSelected.store(false,std::memory_order_relaxed);}
 bool ForceMultiCompressorAudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const {const auto in=layouts.getMainInputChannelSet(),out=layouts.getMainOutputChannelSet();return in==out&&(in==juce::AudioChannelSet::mono()||in==juce::AudioChannelSet::stereo());}
 float ForceMultiCompressorAudioProcessor::value(const juce::String& id) const noexcept {if(auto* p=state.getRawParameterValue(id))return force::finiteValue(p->load(std::memory_order_relaxed),0.0f);return 0.0f;}
 bool ForceMultiCompressorAudioProcessor::enabled(const juce::String& id) const noexcept{return value(id)>=.5f;}

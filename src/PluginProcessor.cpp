@@ -85,7 +85,7 @@ void ForceMultiCompressorAudioProcessor::applyPreset(int index){
     static constexpr float ratioBase[]={3.2f,4.0f,4.5f,3.0f,2.5f,2.3f,2.2f,2.0f,1.8f,2.8f};
     static constexpr float attackBase[]={8.0f,4.0f,3.0f,8.0f,7.0f,12.0f,10.0f,20.0f,30.0f,4.0f};
     static constexpr float releaseBase[]={95.0f,90.0f,70.0f,120.0f,100.0f,160.0f,140.0f,180.0f,220.0f,100.0f};
-    static constexpr int bandChoices[]={1,1,0,0,0,0,0,1,1,1};
+    static constexpr int bandChoices[]={1,2,2,1,0,0,0,2,2,1};
     static constexpr int circuitByFlavor[]={0,1,2,3,0,4,5,0,4,5};
     static constexpr float flavorRatio[]={0.80f,0.65f,1.35f,1.0f,0.95f,1.50f,1.20f,0.70f,1.15f,0.95f};
     static constexpr float flavorAttack[]={1.0f,1.6f,0.65f,1.2f,0.85f,0.45f,0.8f,1.8f,1.7f,1.0f};

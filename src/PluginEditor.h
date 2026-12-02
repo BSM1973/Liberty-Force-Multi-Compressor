@@ -65,7 +65,7 @@ private:
     std::array<float,5> displayBandInputMeters{},displayBandOutputMeters{},displayReductionDb{};
     ForceLookAndFeel look;
     FrequencyDisplay graph;
-    std::array<juce::Slider,5*7> bandSliders;
+    std::array<ResettableSlider,5*7> bandSliders;
     std::array<juce::Label,5*7> bandNames,bandValues;
     std::array<std::unique_ptr<SliderAttachment>,5*7> bandAttachments;
     std::array<juce::ComboBox,5> bandCircuits;
@@ -75,7 +75,7 @@ private:
     std::array<ResettableSlider,4> crossoverSliders;
     std::array<juce::Label,4> crossoverLabels;
     std::array<std::unique_ptr<SliderAttachment>,4> crossoverAttachments;
-    std::array<juce::Slider,4> masterSliders;
+    std::array<ResettableSlider,4> masterSliders;
     std::array<juce::Label,4> masterNames,masterValues;
     std::array<std::unique_ptr<SliderAttachment>,4> masterAttachments;
     std::array<juce::ComboBox,6> globalCombos;
@@ -91,7 +91,7 @@ private:
     juce::Label versionLabel,brandLabel,titleLabel,subtitleLabel,sectionLabel,sectionNote,phaseLabel,masterLabel,masterNote,footerLeft,footerCenter,footerRight,legendLabel;
     std::array<juce::Label,4> masterControlLabels;
     std::array<juce::TextButton,5> sidechainButtons;
-    std::array<juce::Slider,5> sidechainSliders;
+    std::array<ResettableSlider,5> sidechainSliders;
     std::array<std::unique_ptr<SliderAttachment>,5> sidechainAttachments;
     std::array<std::unique_ptr<ButtonAttachment>,5> sidechainButtonAttachments;
     std::array<juce::Label,5> sidechainUnits;

@@ -31,7 +31,10 @@ inline std::array<float,4> constrainCrossovers(std::array<float,4> requested,int
         const int remaining=count-i-1;
         const float lower=i==0?minimum:previous+std::max(1.0f,previous*.01f);
         const float upper=std::min(maximum-static_cast<float>(remaining),maximum/std::pow(1.02f,static_cast<float>(remaining)));
-        requested[static_cast<size_t>(i)]=std::clamp(requested[static_cast<size_t>(i)],lower,upper);
+        const float fraction=static_cast<float>(i+1)/static_cast<float>(count+1);
+        const float fallback=minimum*std::pow(maximum/minimum,fraction);
+        const float candidate=std::isfinite(requested[static_cast<size_t>(i)])?requested[static_cast<size_t>(i)]:fallback;
+        requested[static_cast<size_t>(i)]=std::clamp(candidate,lower,upper);
         previous=requested[static_cast<size_t>(i)];
     }
     return requested;

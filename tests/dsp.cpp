@@ -1,6 +1,7 @@
 #include "Dynamics.h"
 #include <cmath>
 #include <iostream>
+#include <limits>
 
 int main(){
     constexpr double sr=48000.0;
@@ -38,6 +39,15 @@ int main(){
                 if(!std::isfinite(frequency)||frequency<20.0f||frequency>20000.0f){std::cerr<<"Random crossover request escaped the finite audio range\n";return 6;}
                 if(i>0){const float minimumGap=std::max(1.0f,constrained[static_cast<size_t>(i-1)]*.01f);if(frequency+0.001f<constrained[static_cast<size_t>(i-1)]+minimumGap){std::cerr<<"Random crossover request produced overlapping bands\n";return 6;}}
             }
+        }
+    }
+    const float notANumber=std::numeric_limits<float>::quiet_NaN(),infinity=std::numeric_limits<float>::infinity();
+    for(int splitCount=2;splitCount<=4;++splitCount){
+        const auto sanitized=force::constrainCrossovers({notANumber,infinity,-infinity,notANumber},splitCount);
+        for(int i=0;i<splitCount;++i){
+            const float frequency=sanitized[static_cast<size_t>(i)];
+            if(!std::isfinite(frequency)||frequency<20.0f||frequency>20000.0f){std::cerr<<"Non-finite crossover request escaped the audio range\n";return 7;}
+            if(i>0&&frequency<sanitized[static_cast<size_t>(i-1)]+std::max(1.0f,sanitized[static_cast<size_t>(i-1)]*.01f)){std::cerr<<"Non-finite crossover request produced overlapping bands\n";return 7;}
         }
     }
     force::Compressor comp;double before=0,after=0;

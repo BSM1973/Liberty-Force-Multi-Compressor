@@ -178,7 +178,7 @@ void ForceMultiCompressorAudioProcessorEditor::observeParameterState(){
 }
 void ForceMultiCompressorAudioProcessorEditor::undoLastEdit(){
     auto current=processor.state.copyState();
-    if(editChangePending&&!current.isEquivalentTo(lastCommittedEditState)){
+    if(!current.isEquivalentTo(lastCommittedEditState)){
         undoHistory.push_back(lastCommittedEditState.createCopy());
         if(undoHistory.size()>100)undoHistory.erase(undoHistory.begin());
         redoHistory.clear();

@@ -21,7 +21,7 @@ void ForceLookAndFeel::drawRotarySlider(juce::Graphics& g,int x,int y,int w,int 
 ForceMultiCompressorAudioProcessorEditor::ForceMultiCompressorAudioProcessorEditor(ForceMultiCompressorAudioProcessor& p)
     :AudioProcessorEditor(&p),processor(p),graph(*this){
     inputSpectrumDb.fill(-72.0f);outputSpectrumDb.fill(-72.0f);
-    setLookAndFeel(&look);setSize(2048,1365);setResizable(true,true);getConstrainer()->setSizeLimits(1320,900,3072,2048);
+    setLookAndFeel(&look);setSize(2048,1366);setResizable(true,true);getConstrainer()->setSizeLimits(1320,900,3072,2048);
     addAndMakeVisible(graph);
     addLabel(brandLabel,"LIBERTY",35,true);addLabel(titleLabel,"FORCE  MULTI COMPRESSOR",37,false);addLabel(subtitleLabel,"MULTIBAND DYNAMICS PROCESSOR",14,true);addLabel(sectionLabel,"FREQUENCY & DYNAMICS",18,true);addLabel(sectionNote,"COMPLEMENTARY CROSSOVERS",14,true);addLabel(phaseLabel,"MINIMUM PHASE · NO LOOKAHEAD",12,true);addLabel(masterLabel,"MASTER",18,true);addLabel(masterNote,"SIGNAL MANAGEMENT",11,true);addLabel(footerLeft,"●  LIBERTY ENGINE · STEREO DYNAMICS",12,true);addLabel(footerCenter,"SHIFT + DRAG: FINE   /   DOUBLE-CLICK: VALUE   /   CTRL / CMD + CLICK: RESET",12,true,juce::Justification::centred);addLabel(footerRight,"FORCE SERIES",12,true,juce::Justification::centredRight);addLabel(circuitLabel,"CIRCUIT",15,true,juce::Justification::centredRight);addLabel(bandsLabel,"BANDS",15,true,juce::Justification::centredRight);addLabel(slopeLabel,"SLOPE",15,true,juce::Justification::centredRight);addLabel(presetCaption,"PRESET",13,true);
     for(int i=0;i<5;++i){
@@ -59,7 +59,7 @@ void ForceMultiCompressorAudioProcessorEditor::addLabel(juce::Label& l,const juc
 void ForceMultiCompressorAudioProcessorEditor::attachKnob(juce::Slider& s,juce::Label& value,const juce::String& id,const juce::String& unit,float lo,float hi,float def,int decimals){juce::ignoreUnused(id,unit,lo,hi,def,decimals);addAndMakeVisible(s);addAndMakeVisible(value);}
 
 void ForceMultiCompressorAudioProcessorEditor::paint(juce::Graphics& g){
-    g.fillAll(bg);const float sx=getWidth()/2048.0f,sy=getHeight()/1365.0f;auto R=[&](float x,float y,float w,float h){return juce::Rectangle<float>(x*sx,y*sy,w*sx,h*sy);};
+    g.fillAll(bg);const float sx=getWidth()/2048.0f,sy=getHeight()/1366.0f;auto R=[&](float x,float y,float w,float h){return juce::Rectangle<float>(x*sx,y*sy,w*sx,h*sy);};
     juce::ColourGradient metal(juce::Colour::fromRGB(63,72,76),0,0,juce::Colour::fromRGB(43,51,55),0,getHeight(),false);g.setGradientFill(metal);g.fillRect(getLocalBounds());
     for(int y=2;y<getHeight();y+=4){g.setColour((y%8==0)?juce::Colour(0x14000000):juce::Colour(0x09ffffff));g.drawHorizontalLine(y,0.0f,static_cast<float>(getWidth()));}
     g.setColour(edge);g.drawHorizontalLine(static_cast<int>(150*sy),R(43,150,1960,1).getX(),R(43,150,1960,1).getRight());
@@ -86,7 +86,7 @@ void ForceMultiCompressorAudioProcessorEditor::paint(juce::Graphics& g){
 }
 
 void ForceMultiCompressorAudioProcessorEditor::resized(){
-    const float sx=getWidth()/2048.0f,sy=getHeight()/1365.0f;auto set=[&](juce::Component& c,float x,float y,float w,float h){c.setBounds(juce::roundToInt(x*sx),juce::roundToInt(y*sy),juce::roundToInt(w*sx),juce::roundToInt(h*sy));};
+    const float sx=getWidth()/2048.0f,sy=getHeight()/1366.0f;auto set=[&](juce::Component& c,float x,float y,float w,float h){c.setBounds(juce::roundToInt(x*sx),juce::roundToInt(y*sy),juce::roundToInt(w*sx),juce::roundToInt(h*sy));};
     set(titleLabel,476,34,710,52);set(subtitleLabel,476,94,690,27);set(footerLeft,63,1343,420,18);set(footerCenter,600,1343,880,18);set(footerRight,1805,1343,190,18);set(phaseLabel,1760,657,240,20);for(int i=0;i<3;++i)set(headerButtons[static_cast<size_t>(i)],1700+i*62,52,48,47);
     set(previousButton,43,175,48,55);set(presetCaption,107,178,70,26);set(presetBox,184,175,330,55);set(nextButton,514,175,46,55);set(favoriteButton,560,175,48,55);set(saveButton,608,175,106,55);
     set(circuitLabel,1334,183,100,33);set(globalCombos[0],1444,187,198,30);set(globalCombos[1],1657,187,198,30);set(bypassButton,1886,174,128,56);

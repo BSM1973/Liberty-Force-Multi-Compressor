@@ -5,7 +5,8 @@
 #include <limits>
 
 namespace force {
-inline float finiteSample(float sample) noexcept { return std::isfinite(sample)?sample:0.0f; }
+inline float finiteValue(float value,float fallback) noexcept { return std::isfinite(value)?value:fallback; }
+inline float finiteSample(float sample) noexcept { return finiteValue(sample,0.0f); }
 
 struct Biquad {
     double b0=1, b1=0, b2=0, a1=0, a2=0;

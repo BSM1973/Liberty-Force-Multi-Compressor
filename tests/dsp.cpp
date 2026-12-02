@@ -42,7 +42,7 @@ int main(){
         }
     }
     const float notANumber=std::numeric_limits<float>::quiet_NaN(),infinity=std::numeric_limits<float>::infinity();
-    if(force::finiteSample(notANumber)!=0.0f||force::finiteSample(infinity)!=0.0f||force::finiteSample(-infinity)!=0.0f||force::finiteSample(.5f)!=.5f){std::cerr<<"Audio input sanitization failed\\n";return 10;}
+    if(force::finiteValue(notANumber,-18.0f)!=-18.0f||force::finiteValue(infinity,2.0f)!=2.0f||force::finiteValue(-infinity,20.0f)!=20.0f||force::finiteSample(notANumber)!=0.0f||force::finiteSample(infinity)!=0.0f||force::finiteSample(-infinity)!=0.0f||force::finiteSample(.5f)!=.5f){std::cerr<<"Audio input sanitization failed\\n";return 10;}
     for(int splitCount=2;splitCount<=4;++splitCount){
         const auto sanitized=force::constrainCrossovers({notANumber,infinity,-infinity,notANumber},splitCount);
         for(int i=0;i<splitCount;++i){

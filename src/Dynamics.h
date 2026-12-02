@@ -6,6 +6,7 @@
 
 namespace force {
 inline float finiteValue(float value,float fallback) noexcept { return std::isfinite(value)?value:fallback; }
+inline double safeSampleRate(double rate) noexcept { return std::isfinite(rate)&&rate>=1000.0?std::min(rate,768000.0):48000.0; }
 inline float finiteSample(float sample) noexcept { return finiteValue(sample,0.0f); }
 
 struct Biquad {

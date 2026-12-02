@@ -41,6 +41,8 @@ int main(){
             }
         }
     }
+    const double invalidRate=std::numeric_limits<double>::quiet_NaN(),infiniteRate=std::numeric_limits<double>::infinity();
+    if(force::safeSampleRate(invalidRate)!=48000.0||force::safeSampleRate(0.0)!=48000.0||force::safeSampleRate(infiniteRate)!=48000.0||force::safeSampleRate(44100.0)!=44100.0||force::safeSampleRate(1000000.0)!=768000.0){std::cerr<<"Sample-rate sanitization failed\\n";return 11;}
     const float notANumber=std::numeric_limits<float>::quiet_NaN(),infinity=std::numeric_limits<float>::infinity();
     if(force::finiteValue(notANumber,-18.0f)!=-18.0f||force::finiteValue(infinity,2.0f)!=2.0f||force::finiteValue(-infinity,20.0f)!=20.0f||force::finiteSample(notANumber)!=0.0f||force::finiteSample(infinity)!=0.0f||force::finiteSample(-infinity)!=0.0f||force::finiteSample(.5f)!=.5f){std::cerr<<"Audio input sanitization failed\\n";return 10;}
     for(int splitCount=2;splitCount<=4;++splitCount){

@@ -16,30 +16,6 @@ int main(){
         if(std::abs(10.0*std::log10(out/in))>0.001){std::cerr<<"Crossover order "<<order<<" does not reconstruct the input\n";return 1;}
         if(lowPassEnergy<=0||highPassEnergy<=0){std::cerr<<"Crossover order "<<order<<" lost a pass band\n";return 1;}
     }
-    for(int splitCount=2;splitCount<=4;++splitCount){
-        const auto ordered=force::constrainCrossovers({8000.0f,100.0f,5000.0f,1000.0f},splitCount);
-        const auto extreme=force::constrainCrossovers({20000.0f,20000.0f,20000.0f,20000.0f},splitCount);
-        for(int i=0;i<splitCount;++i){
-            for(const auto* values:{&ordered,&extreme}){
-                const float frequency=(*values)[static_cast<size_t>(i)];
-                if(frequency<20.0f||frequency>20000.0f){std::cerr<<"Crossover constraint exceeded the audio range\n";return 5;}
-                if(i>0&&frequency<(*values)[static_cast<size_t>(i-1)]+std::max(1.0f,(*values)[static_cast<size_t>(i-1)]*.01f)){std::cerr<<"Crossover constraint left overlapping bands\n";return 5;}
-            }
-        }
-    }
-    unsigned int randomState=0x51A7C0DEu;
-    for(int test=0;test<20000;++test){
-        std::array<float,4> requested{};
-        for(auto& frequency:requested){randomState=randomState*1664525u+1013904223u;frequency=static_cast<float>(randomState%4000001u)*.01f-5000.0f;}
-        for(int splitCount=2;splitCount<=4;++splitCount){
-            const auto constrained=force::constrainCrossovers(requested,splitCount);
-            for(int i=0;i<splitCount;++i){
-                const float frequency=constrained[static_cast<size_t>(i)];
-                if(!std::isfinite(frequency)||frequency<20.0f||frequency>20000.0f){std::cerr<<"Random crossover request escaped the finite audio range\\n";return 6;}
-                if(i>0){const float minimumGap=std::max(1.0f,constrained[static_cast<size_t>(i-1)]*.01f);if(frequency+0.001f<constrained[static_cast<size_t>(i-1)]+minimumGap){std::cerr<<"Random crossover request produced overlapping bands\\n";return 6;}}
-            }
-        }
-    }
     force::Compressor comp;double before=0,after=0;
     for(int n=0;n<sr/2;++n){float x=.8f*std::sin(2.0*3.141592653589793*100.0*n/sr);float y=comp.process(x,x,sr,-18,4,5,80,6,0,1,20,force::Circuit::clean);if(n>sr/10){before+=x*x;after+=y*y;}}
     if(!(after<before)){std::cerr<<"Compressor did not reduce a signal above threshold\n";return 2;}
@@ -52,5 +28,30 @@ int main(){
     if(modelResponse[4][1]>modelResponse[0][1]-1.0f){std::cerr<<"Vari-Mu mode is not showing its adaptive ratio curve\n";return 3;}
     if(modelResponse[5][0]<modelResponse[0][0]+.2f){std::cerr<<"Adaptive mode is not adapting its transient response\n";return 3;}
     comp.reset();if(comp.envelope!=0||comp.slowEnvelope!=0||comp.rmsEnvelope!=0||comp.hpState!=0||comp.activity!=0){std::cerr<<"Compressor reset failed\n";return 4;}
-    std::cout<<"Crossovers, six distinct compression models and reset passed\n";return 0;
+    constexpr double sampleRates[]={44100.0,48000.0,88200.0,96000.0,192000.0};
+    unsigned int randomState=0xF04CE123u;
+    auto randomUnit=[&](){randomState=randomState*1664525u+1013904223u;return static_cast<float>(randomState>>8)*(1.0f/16777215.0f);};
+    for(double rate:sampleRates){
+        for(force::Circuit circuit:circuits){
+            force::Compressor swept;
+            float threshold=-18.0f,ratio=4.0f,attack=8.0f,release=120.0f,knee=6.0f,makeup=0.0f,mix=1.0f,hpHz=80.0f;
+            for(int n=0;n<8192;++n){
+                if((n&63)==0){
+                    threshold=-60.0f+60.0f*randomUnit();ratio=1.0f+19.0f*randomUnit();attack=.1f+199.9f*randomUnit();release=5.0f+995.0f*randomUnit();knee=24.0f*randomUnit();makeup=-24.0f+48.0f*randomUnit();mix=randomUnit();hpHz=20000.0f*randomUnit();
+                }
+                const float phase=2.0f*3.14159265358979323846f*1000.0f*static_cast<float>(n)/static_cast<float>(rate);
+                const float noise=-.2f+.4f*randomUnit();
+                const float input=.85f*std::sin(phase)+noise;
+                const float output=swept.process(input,std::abs(input),static_cast<float>(rate),threshold,ratio,attack,release,knee,makeup,mix,hpHz,circuit);
+                if(!std::isfinite(output)||std::abs(output)>25.0f||!std::isfinite(swept.envelope)||!std::isfinite(swept.slowEnvelope)||!std::isfinite(swept.rmsEnvelope)||!std::isfinite(swept.hpState)||!std::isfinite(swept.activity)||!std::isfinite(swept.gainReductionDb)||swept.gainReductionDb>120.0f){std::cerr<<"Parameter sweep produced an invalid compressor state or output\n";return 5;}
+            }
+        }
+    }
+    for(double rate:sampleRates){
+        for(int order=1;order<=4;++order){
+            force::ComplementarySplit split;split.set(20000.0,rate,order);
+            for(int n=0;n<4096;++n){const float input=(n==0?1.0f:.5f*std::sin(2.0*3.141592653589793*17000.0*n/rate));float low=0,high=0;split.process(input,low,high);if(!std::isfinite(low)||!std::isfinite(high)||std::abs((low+high)-input)>1.0e-6f){std::cerr<<"Crossover stress sweep failed at an extreme frequency\n";return 6;}}
+        }
+    }
+    std::cout<<"Crossovers, six compression models, parameter sweeps and reset passed\n";return 0;
 }

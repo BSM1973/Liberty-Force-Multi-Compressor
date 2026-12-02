@@ -1,12 +1,25 @@
 #pragma once
 #include "PluginProcessor.h"
 #include <array>
+#include <functional>
 #include <vector>
 #include <juce_dsp/juce_dsp.h>
 
 class ForceLookAndFeel final : public juce::LookAndFeel_V4 {
 public:
     void drawRotarySlider(juce::Graphics&,int,int,int,int,float,float,float,juce::Slider&) override;
+};
+
+class ResettableSlider final : public juce::Slider {
+public:
+    std::function<void()> onModifierClick;
+    void mouseDown(const juce::MouseEvent& event) override {
+        if(event.mods.isCtrlDown()||event.mods.isCommandDown()){
+            if(onModifierClick)onModifierClick();
+            return;
+        }
+        juce::Slider::mouseDown(event);
+    }
 };
 
 class ForceMultiCompressorAudioProcessorEditor final : public juce::AudioProcessorEditor, private juce::Timer {
@@ -58,7 +71,7 @@ private:
     std::array<std::unique_ptr<ComboAttachment>,5> bandCircuitAttachments;
     std::array<std::array<juce::TextButton,3>,5> bandSwitches;
     std::array<std::unique_ptr<ButtonAttachment>,15> switchAttachments;
-    std::array<juce::Slider,4> crossoverSliders;
+    std::array<ResettableSlider,4> crossoverSliders;
     std::array<juce::Label,4> crossoverLabels;
     std::array<std::unique_ptr<SliderAttachment>,4> crossoverAttachments;
     std::array<juce::Slider,4> masterSliders;

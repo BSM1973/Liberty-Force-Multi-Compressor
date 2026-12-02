@@ -22,6 +22,8 @@ public:
     double getTailLengthSeconds() const override{return 0.0;}
     int getNumPrograms() override{return 100;}
     int getCurrentProgram() override{return currentProgram.load(std::memory_order_relaxed);}
+    bool hasFactoryPresetSelection() const noexcept{return factoryPresetSelected.load(std::memory_order_relaxed);}
+    void clearFactoryPresetSelection() noexcept{factoryPresetSelected.store(false,std::memory_order_relaxed);}
     void setCurrentProgram(int) override;
     const juce::String getProgramName(int) override;
     void changeProgramName(int,const juce::String&) override{}
@@ -74,5 +76,6 @@ private:
     juce::SmoothedValue<float> inputGain,outputGain,wet,stereoLinkSmoother,masterBypassSmoother;
     double sampleRate=48000.0;
     std::atomic<int> currentProgram{0};
+    std::atomic<bool> factoryPresetSelected{false};
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ForceMultiCompressorAudioProcessor)
 };

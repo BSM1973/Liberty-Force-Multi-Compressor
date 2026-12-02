@@ -70,8 +70,19 @@ struct ComplementarySplit {
 
 enum class Circuit { clean, vca, fet, opto, variMu, adaptive };
 struct Compressor {
-    float envelope=0, slowEnvelope=0, rmsEnvelope=0, hpState=0, activity=0, gainReductionDb=0;
-    float process(float input,float detector,float sampleRate,float threshold,float ratio,float attackMs,float releaseMs,float kneeDb,float makeupDb,float mix,float hpHz,Circuit circuit) noexcept {
+    float envelope=0, slowEnvelope=0, rmsEnvelope=0, sidechainInputState=0, sidechainOutputState=0, activity=0, gainReductionDb=0;
+    float filterSidechain(float input,float sampleRate,float hpHz) noexcept {
+        input=std::isfinite(input)?input:0.0f;
+        sampleRate=std::isfinite(sampleRate)&&sampleRate>=1000.0f?sampleRate:48000.0f;
+        hpHz=std::clamp(std::isfinite(hpHz)?hpHz:0.0f,0.0f,sampleRate*.45f);
+        if(hpHz<=0.0f){sidechainInputState=input;sidechainOutputState=0.0f;return input;}
+        const float alpha=std::exp(-6.28318530718f*hpHz/sampleRate);
+        const float output=alpha*(sidechainOutputState+input-sidechainInputState);
+        sidechainInputState=input;
+        sidechainOutputState=std::isfinite(output)?output:0.0f;
+        return sidechainOutputState;
+    }
+    float process(float input,float detector,float sampleRate,float threshold,float ratio,float attackMs,float releaseMs,float kneeDb,float makeupDb,float mix,Circuit circuit) noexcept {
         input=std::isfinite(input)?input:0.0f;
         detector=std::isfinite(detector)?detector:0.0f;
         sampleRate=std::isfinite(sampleRate)&&sampleRate>0.0f?sampleRate:48000.0f;
@@ -82,10 +93,7 @@ struct Compressor {
         kneeDb=std::clamp(std::isfinite(kneeDb)?kneeDb:0.0f,0.0f,24.0f);
         makeupDb=std::clamp(std::isfinite(makeupDb)?makeupDb:0.0f,-24.0f,24.0f);
         mix=std::clamp(std::isfinite(mix)?mix:1.0f,0.0f,1.0f);
-        hpHz=std::clamp(std::isfinite(hpHz)?hpHz:0.0f,0.0f,sampleRate*.45f);
-        const float hpAlpha=std::exp(-6.28318530718f*std::clamp(hpHz,0.0f,sampleRate*0.45f)/sampleRate);
-        hpState=hpAlpha*hpState+(1.0f-hpAlpha)*detector;
-        const float peak=std::abs(detector-hpState);
+        const float peak=std::abs(detector);
         const float safeRate=std::max(1000.0f,sampleRate);
         const float baseAttack=std::max(.1f,attackMs),baseRelease=std::max(1.0f,releaseMs);
         float attackScale=1.0f,releaseScale=1.0f,kneeScale=1.0f,sensed=peak,effectiveRatio=std::max(1.0f,ratio);
@@ -141,6 +149,6 @@ struct Compressor {
         const float gain=std::pow(10.0f,gainDb/20.0f);
         return input*(1.0f-mix+mix*gain);
     }
-    void reset() noexcept { envelope=slowEnvelope=rmsEnvelope=hpState=activity=gainReductionDb=0; }
+    void reset() noexcept { envelope=slowEnvelope=rmsEnvelope=sidechainInputState=sidechainOutputState=activity=gainReductionDb=0; }
 };
 }

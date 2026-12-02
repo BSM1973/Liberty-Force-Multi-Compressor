@@ -63,24 +63,32 @@ int main(){
         hostileSplit.process(.25f,low,high);
         if(!std::isfinite(low)||!std::isfinite(high)||std::abs((low+high)-.25f)>1.0e-6f){std::cerr<<"Crossover filter failed to recover after invalid input\\n";return 9;}
     }
+    force::Compressor sidechainLow,sidechainHigh;double lowInputEnergy=0,lowFilteredEnergy=0,highInputEnergy=0,highFilteredEnergy=0;
+    for(int n=0;n<sr*2;++n){
+        const float low=std::sin(2.0*3.141592653589793*40.0*n/sr),high=std::sin(2.0*3.141592653589793*1000.0*n/sr);
+        const float filteredLow=sidechainLow.filterSidechain(low,sr,120.0f),filteredHigh=sidechainHigh.filterSidechain(high,sr,120.0f);
+        if(n>sr){lowInputEnergy+=low*low;lowFilteredEnergy+=filteredLow*filteredLow;highInputEnergy+=high*high;highFilteredEnergy+=filteredHigh*filteredHigh;}
+    }
+    if(lowFilteredEnergy/lowInputEnergy>.2||highFilteredEnergy/highInputEnergy<.9){std::cerr<<"Sidechain high-pass frequency response failed\\n";return 12;}
+    sidechainLow.reset();if(sidechainLow.sidechainInputState!=0||sidechainLow.sidechainOutputState!=0){std::cerr<<"Sidechain filter reset failed\\n";return 12;}
     force::Compressor comp;double before=0,after=0;
-    for(int n=0;n<sr/2;++n){float x=.8f*std::sin(2.0*3.141592653589793*100.0*n/sr);float y=comp.process(x,x,sr,-18,4,5,80,6,0,1,20,force::Circuit::clean);if(n>sr/10){before+=x*x;after+=y*y;}}
+    for(int n=0;n<sr/2;++n){float x=.8f*std::sin(2.0*3.141592653589793*100.0*n/sr);float y=comp.process(x,x,sr,-18,4,5,80,6,0,1,force::Circuit::clean);if(n>sr/10){before+=x*x;after+=y*y;}}
     if(!(after<before)){std::cerr<<"Compressor did not reduce a signal above threshold\n";return 2;}
     std::array<std::array<float,3>,6> modelResponse{};
     constexpr force::Circuit circuits[]={force::Circuit::clean,force::Circuit::vca,force::Circuit::fet,force::Circuit::opto,force::Circuit::variMu,force::Circuit::adaptive};
-    for(size_t model=0;model<modelResponse.size();++model){force::Compressor instance;for(int n=0;n<sr*.6;++n){const bool burst=n>=sr*.5&&n<sr*.51;const float amplitude=burst?.9f:.08f;const float x=amplitude*std::sin(2.0*3.141592653589793*1000.0*n/sr);instance.process(x,std::abs(x),sr,-18.0f,4.0f,8.0f,120.0f,6.0f,0.0f,1.0f,0.0f,circuits[model]);if(n==static_cast<int>(sr*.501))modelResponse[model][0]=instance.gainReductionDb;if(n==static_cast<int>(sr*.509))modelResponse[model][1]=instance.gainReductionDb;if(n==static_cast<int>(sr*.54))modelResponse[model][2]=instance.gainReductionDb;}}
+    for(size_t model=0;model<modelResponse.size();++model){force::Compressor instance;for(int n=0;n<sr*.6;++n){const bool burst=n>=sr*.5&&n<sr*.51;const float amplitude=burst?.9f:.08f;const float x=amplitude*std::sin(2.0*3.141592653589793*1000.0*n/sr);instance.process(x,std::abs(x),sr,-18.0f,4.0f,8.0f,120.0f,6.0f,0.0f,1.0f,circuits[model]);if(n==static_cast<int>(sr*.501))modelResponse[model][0]=instance.gainReductionDb;if(n==static_cast<int>(sr*.509))modelResponse[model][1]=instance.gainReductionDb;if(n==static_cast<int>(sr*.54))modelResponse[model][2]=instance.gainReductionDb;}}
     if(modelResponse[2][0]<modelResponse[0][0]+2.0f){std::cerr<<"FET mode is not responding faster than Clean Digital\n";return 3;}
     if(modelResponse[1][2]<modelResponse[0][2]+.5f){std::cerr<<"VCA mode is not showing its RMS release behavior\n";return 3;}
     if(modelResponse[3][1]>modelResponse[0][1]-1.0f){std::cerr<<"Opto mode is not showing its slow optical response\n";return 3;}
     if(modelResponse[4][1]>modelResponse[0][1]-1.0f){std::cerr<<"Vari-Mu mode is not showing its adaptive ratio curve\n";return 3;}
     if(modelResponse[5][0]<modelResponse[0][0]+.2f){std::cerr<<"Adaptive mode is not adapting its transient response\n";return 3;}
-    comp.reset();if(comp.envelope!=0||comp.slowEnvelope!=0||comp.rmsEnvelope!=0||comp.hpState!=0||comp.activity!=0){std::cerr<<"Compressor reset failed\n";return 4;}
+    comp.reset();if(comp.envelope!=0||comp.slowEnvelope!=0||comp.rmsEnvelope!=0||comp.sidechainInputState!=0||comp.sidechainOutputState!=0||comp.activity!=0){std::cerr<<"Compressor reset failed\n";return 4;}
     const float invalid=std::numeric_limits<float>::quiet_NaN(),infinite=std::numeric_limits<float>::infinity();
     for(force::Circuit circuit:circuits){
         force::Compressor hostile;
-        const float sanitizedOutput=hostile.process(invalid,infinite,invalid,invalid,infinite,invalid,-infinite,invalid,infinite,invalid,infinite,circuit);
-        if(!std::isfinite(sanitizedOutput)||!std::isfinite(hostile.envelope)||!std::isfinite(hostile.slowEnvelope)||!std::isfinite(hostile.rmsEnvelope)||!std::isfinite(hostile.hpState)||!std::isfinite(hostile.activity)||!std::isfinite(hostile.gainReductionDb)){std::cerr<<"Invalid host values contaminated compressor state\n";return 8;}
-        const float recoveredOutput=hostile.process(.8f,.8f,48000.0f,-18.0f,4.0f,10.0f,120.0f,6.0f,0.0f,1.0f,80.0f,circuit);
+        const float sanitizedOutput=hostile.process(invalid,infinite,invalid,invalid,infinite,invalid,-infinite,invalid,infinite,invalid,circuit);
+        if(!std::isfinite(sanitizedOutput)||!std::isfinite(hostile.envelope)||!std::isfinite(hostile.slowEnvelope)||!std::isfinite(hostile.rmsEnvelope)||!std::isfinite(hostile.sidechainInputState)||!std::isfinite(hostile.activity)||!std::isfinite(hostile.gainReductionDb)){std::cerr<<"Invalid host values contaminated compressor state\n";return 8;}
+        const float recoveredOutput=hostile.process(.8f,.8f,48000.0f,-18.0f,4.0f,10.0f,120.0f,6.0f,0.0f,1.0f,circuit);
         if(!std::isfinite(recoveredOutput)||!std::isfinite(hostile.gainReductionDb)){std::cerr<<"Compressor failed to recover after invalid host values\n";return 8;}
     }
     constexpr double sampleRates[]={44100.0,48000.0,88200.0,96000.0,192000.0};
@@ -89,16 +97,16 @@ int main(){
     for(double rate:sampleRates){
         for(force::Circuit circuit:circuits){
             force::Compressor swept;
-            float threshold=-18.0f,ratio=4.0f,attack=8.0f,release=120.0f,knee=6.0f,makeup=0.0f,mix=1.0f,hpHz=80.0f;
+            float threshold=-18.0f,ratio=4.0f,attack=8.0f,release=120.0f,knee=6.0f,makeup=0.0f,mix=1.0f;
             for(int n=0;n<8192;++n){
                 if((n&63)==0){
-                    threshold=-60.0f+60.0f*randomUnit();ratio=1.0f+19.0f*randomUnit();attack=.1f+199.9f*randomUnit();release=5.0f+995.0f*randomUnit();knee=24.0f*randomUnit();makeup=-24.0f+48.0f*randomUnit();mix=randomUnit();hpHz=20000.0f*randomUnit();
+                    threshold=-60.0f+60.0f*randomUnit();ratio=1.0f+19.0f*randomUnit();attack=.1f+199.9f*randomUnit();release=5.0f+995.0f*randomUnit();knee=24.0f*randomUnit();makeup=-24.0f+48.0f*randomUnit();mix=randomUnit();
                 }
                 const float phase=2.0f*3.14159265358979323846f*1000.0f*static_cast<float>(n)/static_cast<float>(rate);
                 const float noise=-.2f+.4f*randomUnit();
                 const float input=.85f*std::sin(phase)+noise;
-                const float output=swept.process(input,std::abs(input),static_cast<float>(rate),threshold,ratio,attack,release,knee,makeup,mix,hpHz,circuit);
-                if(!std::isfinite(output)||std::abs(output)>25.0f||!std::isfinite(swept.envelope)||!std::isfinite(swept.slowEnvelope)||!std::isfinite(swept.rmsEnvelope)||!std::isfinite(swept.hpState)||!std::isfinite(swept.activity)||!std::isfinite(swept.gainReductionDb)||swept.gainReductionDb>120.0f){std::cerr<<"Parameter sweep produced an invalid compressor state or output\n";return 5;}
+                const float output=swept.process(input,std::abs(input),static_cast<float>(rate),threshold,ratio,attack,release,knee,makeup,mix,circuit);
+                if(!std::isfinite(output)||std::abs(output)>25.0f||!std::isfinite(swept.envelope)||!std::isfinite(swept.slowEnvelope)||!std::isfinite(swept.rmsEnvelope)||!std::isfinite(swept.sidechainInputState)||!std::isfinite(swept.sidechainOutputState)||!std::isfinite(swept.activity)||!std::isfinite(swept.gainReductionDb)||swept.gainReductionDb>120.0f){std::cerr<<"Parameter sweep produced an invalid compressor state or output\n";return 5;}
             }
         }
     }

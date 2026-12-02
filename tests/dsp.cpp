@@ -17,6 +17,17 @@ int main(){
         if(std::abs(10.0*std::log10(out/in))>0.001){std::cerr<<"Crossover order "<<order<<" does not reconstruct the input\n";return 1;}
         if(lowPassEnergy<=0||highPassEnergy<=0){std::cerr<<"Crossover order "<<order<<" lost a pass band\n";return 1;}
     }
+    for(int sections=1;sections<=4;++sections){
+        force::ComplementarySplit split;split.set(1000.0,sr,sections);
+        double inputEnergy=0.0,lowEnergy=0.0;
+        for(int n=0;n<sr/2;++n){
+            const float input=.5f*std::sin(2.0*3.141592653589793*1000.0*n/sr);
+            float low=0.0f,high=0.0f;split.process(input,low,high);
+            if(n>=sr*.4){inputEnergy+=input*input;lowEnergy+=low*low;}
+        }
+        const double cornerGain=std::sqrt(lowEnergy/inputEnergy);
+        if(std::abs(cornerGain-0.7071067811865476)>0.003){std::cerr<<"Butterworth crossover order "<<sections<<" missed its -3 dB corner: "<<cornerGain<<"\n";return 13;}
+    }
     for(int splitCount=2;splitCount<=4;++splitCount){
         const auto ordered=force::constrainCrossovers({8000.0f,100.0f,5000.0f,1000.0f},splitCount);
         const auto extreme=force::constrainCrossovers({20000.0f,20000.0f,20000.0f,20000.0f},splitCount);

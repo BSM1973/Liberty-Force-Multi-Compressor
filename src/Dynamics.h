@@ -12,13 +12,14 @@ inline float finiteSample(float sample) noexcept { return finiteValue(sample,0.0
 struct Biquad {
     double b0=1, b1=0, b2=0, a1=0, a2=0;
     double z1=0, z2=0;
-    void set(double frequency, double sampleRate, bool highPass) noexcept {
+    void set(double frequency, double sampleRate, bool highPass, double q=0.7071067811865476) noexcept {
         const double safeRate=std::isfinite(sampleRate)&&sampleRate>=1000.0?std::min(sampleRate,768000.0):48000.0;
         const double safeFrequency=std::isfinite(frequency)?frequency:1000.0;
         const double f=std::clamp(safeFrequency, 10.0, safeRate*0.45);
         sampleRate=safeRate;
         const double w=2.0*3.14159265358979323846*f/sampleRate;
-        const double c=std::cos(w), s=std::sin(w), alpha=s*0.7071067811865476;
+        const double safeQ=std::clamp(std::isfinite(q)?q:0.7071067811865476,0.1,20.0);
+        const double c=std::cos(w), s=std::sin(w), alpha=s/(2.0*safeQ);
         const double a0=1.0+alpha;
         if(highPass){b0=(1+c)*0.5/a0;b1=-(1+c)/a0;b2=b0;}
         else {b0=(1-c)*0.5/a0;b1=(1-c)/a0;b2=b0;}
@@ -57,7 +58,12 @@ struct ComplementarySplit {
     int sections=2;
     void set(double frequency,double sampleRate,int order=2) noexcept {
         sections=std::clamp(order,1,4);
-        for(auto& f:low) f.set(frequency,sampleRate,false);
+        constexpr double pi=3.14159265358979323846;
+        for(int i=0;i<sections;++i){
+            const double angle=pi*(2.0*static_cast<double>(i)+1.0)/(4.0*static_cast<double>(sections));
+            const double q=1.0/(2.0*std::cos(angle));
+            low[static_cast<size_t>(i)].set(frequency,sampleRate,false,q);
+        }
     }
     void process(float input,float& lowOut,float& highOut) noexcept {
         if(!std::isfinite(input)){reset();input=0.0f;}

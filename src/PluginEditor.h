@@ -37,6 +37,7 @@ private:
     void loadFavoriteState();
     void saveFavoriteState() const;
     void refreshFavoriteButton();
+    void saveUserPreset(const juce::String&);
     void timerCallback() override;
     ForceMultiCompressorAudioProcessor& processor;
     static constexpr int spectrumSize=ForceMultiCompressorAudioProcessor::analysisFrameSize;

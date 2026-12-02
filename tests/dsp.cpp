@@ -28,6 +28,23 @@ int main(){
         const double cornerGain=std::sqrt(lowEnergy/inputEnergy);
         if(std::abs(cornerGain-0.7071067811865476)>0.003){std::cerr<<"Butterworth crossover order "<<sections<<" missed its -3 dB corner: "<<cornerGain<<"\n";return 13;}
     }
+    constexpr double crossoverTestRates[]={44100.0,48000.0,88200.0,96000.0,192000.0};
+    constexpr double crossoverTestFrequencies[]={100.0,1000.0,8000.0};
+    for(double rate:crossoverTestRates){
+        for(double cutoff:crossoverTestFrequencies){
+            for(int sections=1;sections<=4;++sections){
+                force::ComplementarySplit split;split.set(cutoff,rate,sections);
+                double inputEnergy=0.0,lowEnergy=0.0;
+                for(int n=0;n<static_cast<int>(rate*.3);++n){
+                    const float input=.5f*std::sin(2.0*3.141592653589793*cutoff*n/rate);
+                    float low=0.0f,high=0.0f;split.process(input,low,high);
+                    if(n>=static_cast<int>(rate*.2)){inputEnergy+=input*input;lowEnergy+=low*low;}
+                }
+                const double cornerGain=std::sqrt(lowEnergy/inputEnergy);
+                if(std::abs(cornerGain-0.7071067811865476)>0.004){std::cerr<<"Butterworth cutoff mismatch at "<<rate<<" Hz, "<<cutoff<<" Hz, "<<sections<<" sections: "<<cornerGain<<"\\n";return 14;}
+            }
+        }
+    }
     for(int splitCount=2;splitCount<=4;++splitCount){
         const auto ordered=force::constrainCrossovers({8000.0f,100.0f,5000.0f,1000.0f},splitCount);
         const auto extreme=force::constrainCrossovers({20000.0f,20000.0f,20000.0f,20000.0f},splitCount);

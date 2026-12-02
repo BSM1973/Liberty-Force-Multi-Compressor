@@ -2,13 +2,17 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
 
 namespace force {
 struct Biquad {
     double b0=1, b1=0, b2=0, a1=0, a2=0;
     double z1=0, z2=0;
     void set(double frequency, double sampleRate, bool highPass) noexcept {
-        const double f=std::clamp(frequency, 10.0, sampleRate*0.45);
+        const double safeRate=std::isfinite(sampleRate)&&sampleRate>=1000.0?std::min(sampleRate,768000.0):48000.0;
+        const double safeFrequency=std::isfinite(frequency)?frequency:1000.0;
+        const double f=std::clamp(safeFrequency, 10.0, safeRate*0.45);
+        sampleRate=safeRate;
         const double w=2.0*3.14159265358979323846*f/sampleRate;
         const double c=std::cos(w), s=std::sin(w), alpha=s*0.7071067811865476;
         const double a0=1.0+alpha;
@@ -17,8 +21,12 @@ struct Biquad {
         a1=(-2*c)/a0;a2=(1-alpha)/a0;
     }
     float process(float x) noexcept {
-        const double y=b0*x+z1;
-        z1=b1*x-a1*y+z2; z2=b2*x-a2*y;
+        if(!std::isfinite(x)){reset();return 0.0f;}
+        const double y=b0*static_cast<double>(x)+z1;
+        const double nextZ1=b1*static_cast<double>(x)-a1*y+z2;
+        const double nextZ2=b2*static_cast<double>(x)-a2*y;
+        if(!std::isfinite(y)||std::abs(y)>std::numeric_limits<float>::max()||!std::isfinite(nextZ1)||!std::isfinite(nextZ2)){reset();return 0.0f;}
+        z1=nextZ1;z2=nextZ2;
         return static_cast<float>(y);
     }
     void reset() noexcept { z1=z2=0; }

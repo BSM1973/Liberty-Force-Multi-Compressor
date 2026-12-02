@@ -50,6 +50,16 @@ int main(){
             if(i>0&&frequency<sanitized[static_cast<size_t>(i-1)]+std::max(1.0f,sanitized[static_cast<size_t>(i-1)]*.01f)){std::cerr<<"Non-finite crossover request produced overlapping bands\n";return 7;}
         }
     }
+    for(const double invalidRate:{0.0,notANumber,static_cast<double>(infinity)}){
+        force::ComplementarySplit hostileSplit;
+        hostileSplit.set(notANumber,invalidRate,4);
+        float low=0.0f,high=0.0f;
+        hostileSplit.process(notANumber,low,high);
+        if(!std::isfinite(low)||!std::isfinite(high)){std::cerr<<"Invalid crossover input contaminated filter output\\n";return 9;}
+        hostileSplit.set(1000.0,48000.0,4);
+        hostileSplit.process(.25f,low,high);
+        if(!std::isfinite(low)||!std::isfinite(high)||std::abs((low+high)-.25f)>1.0e-6f){std::cerr<<"Crossover filter failed to recover after invalid input\\n";return 9;}
+    }
     force::Compressor comp;double before=0,after=0;
     for(int n=0;n<sr/2;++n){float x=.8f*std::sin(2.0*3.141592653589793*100.0*n/sr);float y=comp.process(x,x,sr,-18,4,5,80,6,0,1,20,force::Circuit::clean);if(n>sr/10){before+=x*x;after+=y*y;}}
     if(!(after<before)){std::cerr<<"Compressor did not reduce a signal above threshold\n";return 2;}

@@ -5,7 +5,7 @@ Liberty multiband dynamics plug-in built with JUCE 8. The initial native build t
 ## Current implementation
 
 - 3, 4 or 5 frequency bands with adjustable crossover frequencies, phase-aligned residual splitting and four low-pass slope choices.
-- Clean Digital, Vintage VCA, FET, Opto, Vari-Mu and Adaptive compression response choices, globally and per band.
+- Clean Digital, Vintage VCA, FET, Opto, Vari-Mu and Adaptive compression response choices; the global selector applies a model to all bands or one target band, while each band algorithm remains independently host-automatable.
 - Per-band threshold, ratio, attack, release, knee, makeup, wet mix, solo, mute, bypass and sidechain high-pass controls, with individual input, output and gain-reduction meters.
 - Stereo, dual-mono and mid/side modes; host automation and state recall through JUCE APVTS.
 - 100 distinct factory programs organized by source and compression character, plus separately saved user preset XML files.

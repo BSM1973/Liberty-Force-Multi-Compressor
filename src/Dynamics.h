@@ -59,6 +59,17 @@ enum class Circuit { clean, vca, fet, opto, variMu, adaptive };
 struct Compressor {
     float envelope=0, slowEnvelope=0, rmsEnvelope=0, hpState=0, activity=0, gainReductionDb=0;
     float process(float input,float detector,float sampleRate,float threshold,float ratio,float attackMs,float releaseMs,float kneeDb,float makeupDb,float mix,float hpHz,Circuit circuit) noexcept {
+        input=std::isfinite(input)?input:0.0f;
+        detector=std::isfinite(detector)?detector:0.0f;
+        sampleRate=std::isfinite(sampleRate)&&sampleRate>0.0f?sampleRate:48000.0f;
+        threshold=std::clamp(std::isfinite(threshold)?threshold:-18.0f,-60.0f,0.0f);
+        ratio=std::clamp(std::isfinite(ratio)?ratio:1.0f,1.0f,20.0f);
+        attackMs=std::clamp(std::isfinite(attackMs)?attackMs:20.0f,.1f,200.0f);
+        releaseMs=std::clamp(std::isfinite(releaseMs)?releaseMs:150.0f,5.0f,1000.0f);
+        kneeDb=std::clamp(std::isfinite(kneeDb)?kneeDb:0.0f,0.0f,24.0f);
+        makeupDb=std::clamp(std::isfinite(makeupDb)?makeupDb:0.0f,-24.0f,24.0f);
+        mix=std::clamp(std::isfinite(mix)?mix:1.0f,0.0f,1.0f);
+        hpHz=std::clamp(std::isfinite(hpHz)?hpHz:0.0f,0.0f,sampleRate*.45f);
         const float hpAlpha=std::exp(-6.28318530718f*std::clamp(hpHz,0.0f,sampleRate*0.45f)/sampleRate);
         hpState=hpAlpha*hpState+(1.0f-hpAlpha)*detector;
         const float peak=std::abs(detector-hpState);

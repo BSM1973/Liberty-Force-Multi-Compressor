@@ -62,6 +62,14 @@ int main(){
     if(modelResponse[4][1]>modelResponse[0][1]-1.0f){std::cerr<<"Vari-Mu mode is not showing its adaptive ratio curve\n";return 3;}
     if(modelResponse[5][0]<modelResponse[0][0]+.2f){std::cerr<<"Adaptive mode is not adapting its transient response\n";return 3;}
     comp.reset();if(comp.envelope!=0||comp.slowEnvelope!=0||comp.rmsEnvelope!=0||comp.hpState!=0||comp.activity!=0){std::cerr<<"Compressor reset failed\n";return 4;}
+    const float invalid=std::numeric_limits<float>::quiet_NaN(),infinite=std::numeric_limits<float>::infinity();
+    for(force::Circuit circuit:circuits){
+        force::Compressor hostile;
+        const float sanitizedOutput=hostile.process(invalid,infinite,invalid,invalid,infinite,invalid,-infinite,invalid,infinite,invalid,infinite,circuit);
+        if(!std::isfinite(sanitizedOutput)||!std::isfinite(hostile.envelope)||!std::isfinite(hostile.slowEnvelope)||!std::isfinite(hostile.rmsEnvelope)||!std::isfinite(hostile.hpState)||!std::isfinite(hostile.activity)||!std::isfinite(hostile.gainReductionDb)){std::cerr<<"Invalid host values contaminated compressor state\n";return 8;}
+        const float recoveredOutput=hostile.process(.8f,.8f,48000.0f,-18.0f,4.0f,10.0f,120.0f,6.0f,0.0f,1.0f,80.0f,circuit);
+        if(!std::isfinite(recoveredOutput)||!std::isfinite(hostile.gainReductionDb)){std::cerr<<"Compressor failed to recover after invalid host values\n";return 8;}
+    }
     constexpr double sampleRates[]={44100.0,48000.0,88200.0,96000.0,192000.0};
     unsigned int randomState=0xF04CE123u;
     auto randomUnit=[&](){randomState=randomState*1664525u+1013904223u;return static_cast<float>(randomState>>8)*(1.0f/16777215.0f);};

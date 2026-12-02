@@ -72,7 +72,7 @@ private:
     std::unique_ptr<ButtonAttachment> bypassAttachment;
     std::array<juce::Label,5> bandTitles;
     std::array<juce::Label,5> bandAlgorithms;
-    juce::Label brandLabel,titleLabel,subtitleLabel,sectionLabel,sectionNote,phaseLabel,masterLabel,masterNote,footerLeft,footerCenter,footerRight,legendLabel;
+    juce::Label versionLabel,brandLabel,titleLabel,subtitleLabel,sectionLabel,sectionNote,phaseLabel,masterLabel,masterNote,footerLeft,footerCenter,footerRight,legendLabel;
     std::array<juce::Label,4> masterControlLabels;
     std::array<juce::TextButton,5> sidechainButtons;
     std::array<juce::Slider,5> sidechainSliders;

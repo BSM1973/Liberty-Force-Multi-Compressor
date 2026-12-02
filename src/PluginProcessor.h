@@ -32,6 +32,7 @@ public:
     APVTS state;
     static constexpr int analysisFrameSize=2048;
     bool copyRecentAnalysisBlock(float* inputLeft,float* inputRight,float* outputLeft,float* outputRight,int numSamples) const noexcept;
+    std::uint64_t getAnalysisSamplePosition() const noexcept{return analysisPublishedSamples.load(std::memory_order_acquire);}
     std::atomic<float> inputMeter{0},outputMeter{0};
     std::array<std::atomic<float>,5> bandInputMeters{},bandOutputMeters{},reductionMeters{};
     static juce::String bandId(int,const char*);

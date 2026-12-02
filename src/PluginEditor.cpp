@@ -116,32 +116,38 @@ void ForceMultiCompressorAudioProcessorEditor::timerCallback(){
     }
     const int hostProgram=processor.getCurrentProgram();const bool factorySelected=processor.hasFactoryPresetSelection();
     if(hostProgram!=lastObservedProgram||factorySelected!=lastObservedFactorySelection){lastObservedProgram=hostProgram;lastObservedFactorySelection=factorySelected;if(factorySelected){const int presetId=hostProgram+1;if(presetBox.getSelectedId()!=presetId)presetBox.setSelectedId(presetId,juce::dontSendNotification);}else if(presetBox.getSelectedId()>=1&&presetBox.getSelectedId()<=100)presetBox.setSelectedId(101,juce::dontSendNotification);refreshFavoriteButton();}
-    std::array<float,spectrumSize> inputLeft{},inputRight{},outputLeft{},outputRight{};
-    if(processor.copyRecentAnalysisBlock(inputLeft.data(),inputRight.data(),outputLeft.data(),outputRight.data(),spectrumSize)){
-        inputLeftFftData.fill(0.0f);inputRightFftData.fill(0.0f);outputLeftFftData.fill(0.0f);outputRightFftData.fill(0.0f);
-        std::copy(inputLeft.begin(),inputLeft.end(),inputLeftFftData.begin());std::copy(inputRight.begin(),inputRight.end(),inputRightFftData.begin());
-        std::copy(outputLeft.begin(),outputLeft.end(),outputLeftFftData.begin());std::copy(outputRight.begin(),outputRight.end(),outputRightFftData.begin());
-        spectrumWindow.multiplyWithWindowingTable(inputLeftFftData.data(),spectrumSize);spectrumWindow.multiplyWithWindowingTable(inputRightFftData.data(),spectrumSize);
-        spectrumWindow.multiplyWithWindowingTable(outputLeftFftData.data(),spectrumSize);spectrumWindow.multiplyWithWindowingTable(outputRightFftData.data(),spectrumSize);
-        spectrumFft.performFrequencyOnlyForwardTransform(inputLeftFftData.data());spectrumFft.performFrequencyOnlyForwardTransform(inputRightFftData.data());
-        spectrumFft.performFrequencyOnlyForwardTransform(outputLeftFftData.data());spectrumFft.performFrequencyOnlyForwardTransform(outputRightFftData.data());
-        const float sr=static_cast<float>(std::max(8000.0,processor.getSampleRate()));
-        const float maxFrequency=std::min(20000.0f,sr*.48f);
-        for(size_t i=0;i<spectrumBinCount;++i){
-            const float proportion=static_cast<float>(i)/static_cast<float>(spectrumBinCount-1);
-            const float frequency=20.0f*std::pow(maxFrequency/20.0f,proportion);
-            const int bin=std::clamp(static_cast<int>(std::round(frequency*spectrumSize/sr)),1,spectrumSize/2-1);
-            float inputLeftMagnitude=0.0f,inputRightMagnitude=0.0f,outputLeftMagnitude=0.0f,outputRightMagnitude=0.0f;int count=0;
-            for(int offset=-1;offset<=1;++offset){const int k=std::clamp(bin+offset,1,spectrumSize/2-1);const auto index=static_cast<size_t>(k);inputLeftMagnitude+=inputLeftFftData[index];inputRightMagnitude+=inputRightFftData[index];outputLeftMagnitude+=outputLeftFftData[index];outputRightMagnitude+=outputRightFftData[index];++count;}
-            const float scale=4.0f/(spectrumSize*count);
-            inputLeftMagnitude*=scale;inputRightMagnitude*=scale;outputLeftMagnitude*=scale;outputRightMagnitude*=scale;
-            const float inputMagnitude=std::sqrt((inputLeftMagnitude*inputLeftMagnitude+inputRightMagnitude*inputRightMagnitude)*.5f);
-            const float outputMagnitude=std::sqrt((outputLeftMagnitude*outputLeftMagnitude+outputRightMagnitude*outputRightMagnitude)*.5f);
-            const float inputDb=std::clamp(20.0f*std::log10(std::max(inputMagnitude,1.0e-6f)),-72.0f,0.0f);
-            const float outputDb=std::clamp(20.0f*std::log10(std::max(outputMagnitude,1.0e-6f)),-72.0f,0.0f);
-            inputSpectrumDb[i]=inputSpectrumDb[i]*.55f+inputDb*.45f;
-            outputSpectrumDb[i]=outputSpectrumDb[i]*.55f+outputDb*.45f;
+    const auto analysisPosition=processor.getAnalysisSamplePosition();
+    if(analysisPosition!=lastSpectrumSamplePosition){
+        lastSpectrumSamplePosition=analysisPosition;
+        std::array<float,spectrumSize> inputLeft{},inputRight{},outputLeft{},outputRight{};
+        if(processor.copyRecentAnalysisBlock(inputLeft.data(),inputRight.data(),outputLeft.data(),outputRight.data(),spectrumSize)){
+            inputLeftFftData.fill(0.0f);inputRightFftData.fill(0.0f);outputLeftFftData.fill(0.0f);outputRightFftData.fill(0.0f);
+            std::copy(inputLeft.begin(),inputLeft.end(),inputLeftFftData.begin());std::copy(inputRight.begin(),inputRight.end(),inputRightFftData.begin());
+            std::copy(outputLeft.begin(),outputLeft.end(),outputLeftFftData.begin());std::copy(outputRight.begin(),outputRight.end(),outputRightFftData.begin());
+            spectrumWindow.multiplyWithWindowingTable(inputLeftFftData.data(),spectrumSize);spectrumWindow.multiplyWithWindowingTable(inputRightFftData.data(),spectrumSize);
+            spectrumWindow.multiplyWithWindowingTable(outputLeftFftData.data(),spectrumSize);spectrumWindow.multiplyWithWindowingTable(outputRightFftData.data(),spectrumSize);
+            spectrumFft.performFrequencyOnlyForwardTransform(inputLeftFftData.data());spectrumFft.performFrequencyOnlyForwardTransform(inputRightFftData.data());
+            spectrumFft.performFrequencyOnlyForwardTransform(outputLeftFftData.data());spectrumFft.performFrequencyOnlyForwardTransform(outputRightFftData.data());
+            const float sr=static_cast<float>(std::max(8000.0,processor.getSampleRate()));
+            const float maxFrequency=std::min(20000.0f,sr*.48f);
+            for(size_t i=0;i<spectrumBinCount;++i){
+                const float proportion=static_cast<float>(i)/static_cast<float>(spectrumBinCount-1);
+                const float frequency=20.0f*std::pow(maxFrequency/20.0f,proportion);
+                const int bin=std::clamp(static_cast<int>(std::round(frequency*spectrumSize/sr)),1,spectrumSize/2-1);
+                float inputLeftMagnitude=0.0f,inputRightMagnitude=0.0f,outputLeftMagnitude=0.0f,outputRightMagnitude=0.0f;int count=0;
+                for(int offset=-1;offset<=1;++offset){const int k=std::clamp(bin+offset,1,spectrumSize/2-1);const auto index=static_cast<size_t>(k);inputLeftMagnitude+=inputLeftFftData[index];inputRightMagnitude+=inputRightFftData[index];outputLeftMagnitude+=outputLeftFftData[index];outputRightMagnitude+=outputRightFftData[index];++count;}
+                const float scale=4.0f/(spectrumSize*count);
+                inputLeftMagnitude*=scale;inputRightMagnitude*=scale;outputLeftMagnitude*=scale;outputRightMagnitude*=scale;
+                const float inputMagnitude=std::sqrt((inputLeftMagnitude*inputLeftMagnitude+inputRightMagnitude*inputRightMagnitude)*.5f);
+                const float outputMagnitude=std::sqrt((outputLeftMagnitude*outputLeftMagnitude+outputRightMagnitude*outputRightMagnitude)*.5f);
+                const float inputDb=std::clamp(20.0f*std::log10(std::max(inputMagnitude,1.0e-6f)),-72.0f,0.0f);
+                const float outputDb=std::clamp(20.0f*std::log10(std::max(outputMagnitude,1.0e-6f)),-72.0f,0.0f);
+                inputSpectrumDb[i]=inputSpectrumDb[i]*.55f+inputDb*.45f;
+                outputSpectrumDb[i]=outputSpectrumDb[i]*.55f+outputDb*.45f;
+            }
         }
+    }else{
+        for(size_t i=0;i<spectrumBinCount;++i){inputSpectrumDb[i]=std::max(-72.0f,inputSpectrumDb[i]-2.0f);outputSpectrumDb[i]=std::max(-72.0f,outputSpectrumDb[i]-2.0f);}
     }
     repaint();
 }

@@ -46,6 +46,7 @@ private:
     juce::dsp::WindowingFunction<float> spectrumWindow{spectrumSize,juce::dsp::WindowingFunction<float>::hann,false};
     std::array<float,spectrumSize*2> inputLeftFftData{},inputRightFftData{},outputLeftFftData{},outputRightFftData{};
     std::array<float,spectrumBinCount> inputSpectrumDb{},outputSpectrumDb{};
+    std::uint64_t lastSpectrumSamplePosition=0;
     float displayInputMeter=0.0f,displayOutputMeter=0.0f;
     std::array<float,5> displayBandInputMeters{},displayBandOutputMeters{},displayReductionDb{};
     ForceLookAndFeel look;

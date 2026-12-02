@@ -50,7 +50,7 @@ int main(){
             if(i>0&&frequency<sanitized[static_cast<size_t>(i-1)]+std::max(1.0f,sanitized[static_cast<size_t>(i-1)]*.01f)){std::cerr<<"Non-finite crossover request produced overlapping bands\n";return 7;}
         }
     }
-    for(const double invalidRate:{0.0,notANumber,static_cast<double>(infinity)}){
+    for(const double invalidRate:{0.0,static_cast<double>(notANumber),static_cast<double>(infinity)}){
         force::ComplementarySplit hostileSplit;
         hostileSplit.set(notANumber,invalidRate,4);
         float low=0.0f,high=0.0f;

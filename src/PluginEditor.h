@@ -1,6 +1,7 @@
 #pragma once
 #include "PluginProcessor.h"
 #include <array>
+#include <cstdint>
 #include <functional>
 #include <vector>
 #include <juce_dsp/juce_dsp.h>
@@ -53,7 +54,15 @@ private:
     void refreshFavoriteButton();
     void saveUserPreset(const juce::String&);
     void timerCallback() override;
+    void observeParameterState();
+    void undoLastEdit();
+    void redoLastEdit();
+    void refreshHistoryButtons();
     ForceMultiCompressorAudioProcessor& processor;
+    std::vector<juce::ValueTree> undoHistory,redoHistory;
+    juce::ValueTree lastObservedEditState,lastCommittedEditState;
+    std::uint32_t lastEditChangeTimeMs=0;
+    bool editChangePending=false,applyingHistory=false;
     static constexpr int spectrumSize=ForceMultiCompressorAudioProcessor::analysisFrameSize;
     static constexpr size_t spectrumBinCount=64;
     juce::dsp::FFT spectrumFft{11};

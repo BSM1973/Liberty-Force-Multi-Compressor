@@ -49,9 +49,12 @@ ForceMultiCompressorAudioProcessorEditor::ForceMultiCompressorAudioProcessorEdit
     previousButton.onClick=[this]{int n=std::max(0,presetBox.getSelectedItemIndex()-1);presetBox.setSelectedItemIndex(n);};nextButton.onClick=[this]{int n=std::min(presetBox.getNumItems()-1,presetBox.getSelectedItemIndex()+1);presetBox.setSelectedItemIndex(n);};favoriteButton.onClick=[this]{const auto key=selectedPresetKey();if(key.isEmpty())return;if(favoriteKeys.contains(key))favoriteKeys.removeString(key);else favoriteKeys.add(key);saveFavoriteState();refreshFavoriteButton();};saveButton.onClick=[this]{auto* alert=new juce::AlertWindow("Enregistrer un preset","Choisis un nom pour ce preset.",juce::AlertWindow::NoIcon);alert->addTextEditor("presetName","Mon preset","Nom");alert->addButton("Enregistrer",1,juce::KeyPress(juce::KeyPress::returnKey));alert->addButton("Annuler",0,juce::KeyPress(juce::KeyPress::escapeKey));juce::Component::SafePointer<ForceMultiCompressorAudioProcessorEditor> safeThis(this);alert->enterModalState(true,juce::ModalCallbackFunction::create([safeThis,alert](int result){if(result==1&&safeThis!=nullptr)safeThis->saveUserPreset(alert->getTextEditorContents("presetName"));delete alert;}),false);};
     for(auto* b:{&previousButton,&nextButton,&favoriteButton,&saveButton})addAndMakeVisible(*b);
     bypassButton.setClickingTogglesState(true);addAndMakeVisible(bypassButton);bypassAttachment=std::make_unique<ButtonAttachment>(processor.state,"bypass",bypassButton);addLabel(legendLabel,"— INPUT      — OUTPUT      LIVE SPECTRUM",12,true);
-    const juce::String headerText[]={"↶","↷","?"};for(int i=0;i<3;++i){headerButtons[static_cast<size_t>(i)].setButtonText(headerText[i]);headerButtons[static_cast<size_t>(i)].setEnabled(i==2);headerButtons[static_cast<size_t>(i)].setTooltip(i==2?"À propos de Force Multi Compressor":"Historique disponible dans le rack du plug-in");if(i==2)headerButtons[static_cast<size_t>(i)].onClick=[this]{juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon,"Force Multi Compressor","Liberty Music Software · multiband dynamics processor");};addAndMakeVisible(headerButtons[static_cast<size_t>(i)]);}
+    const juce::String headerText[]={"↶","↷","?"};for(int i=0;i<3;++i){headerButtons[static_cast<size_t>(i)].setButtonText(headerText[i]);headerButtons[static_cast<size_t>(i)].setEnabled(i==2);headerButtons[static_cast<size_t>(i)].setTooltip(i==0?"Undo the last plug-in edit":i==1?"Redo the last undone plug-in edit":"À propos de Force Multi Compressor");if(i==0)headerButtons[0].onClick=[this]{undoLastEdit();};else if(i==1)headerButtons[1].onClick=[this]{redoLastEdit();};else headerButtons[2].onClick=[this]{juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon,"Force Multi Compressor","Liberty Music Software · multiband dynamics processor");};addAndMakeVisible(headerButtons[static_cast<size_t>(i)]);}
     addLabel(masterControlLabels[0],"CHANNEL MODE",12,true,juce::Justification::centred);addLabel(masterControlLabels[1],"OVERSAMPLING",12,true,juce::Justification::centred);
     addAndMakeVisible(addBandButton);addAndMakeVisible(removeBandButton);addBandButton.onClick=[this]{int i=std::clamp(globalCombos[2].getSelectedId(),1,3);globalCombos[2].setSelectedId(std::min(3,i+1));};removeBandButton.onClick=[this]{int i=std::clamp(globalCombos[2].getSelectedId(),1,3);globalCombos[2].setSelectedId(std::max(1,i-1));};globalCombos[2].onChange=[this]{resized();};
+    lastObservedEditState=processor.state.copyState();
+    lastCommittedEditState=lastObservedEditState.createCopy();
+    refreshHistoryButtons();
     startTimerHz(30);
 }
 
@@ -105,6 +108,7 @@ void ForceMultiCompressorAudioProcessorEditor::resized(){
 }
 
 void ForceMultiCompressorAudioProcessorEditor::timerCallback(){
+    observeParameterState();
     auto followPeak=[](float& shown,float peak,float decay){shown=peak>=shown?peak:shown*decay;if(shown<1.0e-5f)shown=0.0f;};
     followPeak(displayInputMeter,processor.inputMeter.exchange(0.0f,std::memory_order_relaxed),.82f);
     followPeak(displayOutputMeter,processor.outputMeter.exchange(0.0f,std::memory_order_relaxed),.82f);
@@ -152,6 +156,63 @@ void ForceMultiCompressorAudioProcessorEditor::timerCallback(){
     }
     repaint();
 }
+void ForceMultiCompressorAudioProcessorEditor::observeParameterState(){
+    if(applyingHistory)return;
+    const auto current=processor.state.copyState();
+    if(!current.isEquivalentTo(lastObservedEditState)){
+        lastObservedEditState=current.createCopy();
+        editChangePending=true;
+        lastEditChangeTimeMs=juce::Time::getMillisecondCounter();
+    }
+    const auto now=juce::Time::getMillisecondCounter();
+    if(editChangePending&&static_cast<std::uint32_t>(now-lastEditChangeTimeMs)>=300){
+        if(!current.isEquivalentTo(lastCommittedEditState)){
+            undoHistory.push_back(lastCommittedEditState.createCopy());
+            if(undoHistory.size()>100)undoHistory.erase(undoHistory.begin());
+            redoHistory.clear();
+            lastCommittedEditState=current.createCopy();
+        }
+        editChangePending=false;
+        refreshHistoryButtons();
+    }
+}
+void ForceMultiCompressorAudioProcessorEditor::undoLastEdit(){
+    auto current=processor.state.copyState();
+    if(editChangePending&&!current.isEquivalentTo(lastCommittedEditState)){
+        undoHistory.push_back(lastCommittedEditState.createCopy());
+        if(undoHistory.size()>100)undoHistory.erase(undoHistory.begin());
+        redoHistory.clear();
+    }
+    editChangePending=false;
+    if(undoHistory.empty()){refreshHistoryButtons();return;}
+    redoHistory.push_back(current.createCopy());
+    const auto target=undoHistory.back();undoHistory.pop_back();
+    applyingHistory=true;
+    processor.state.replaceState(target);
+    applyingHistory=false;
+    lastObservedEditState=processor.state.copyState();
+    lastCommittedEditState=lastObservedEditState.createCopy();
+    refreshHistoryButtons();
+}
+void ForceMultiCompressorAudioProcessorEditor::redoLastEdit(){
+    if(redoHistory.empty()){refreshHistoryButtons();return;}
+    undoHistory.push_back(processor.state.copyState());
+    if(undoHistory.size()>100)undoHistory.erase(undoHistory.begin());
+    const auto target=redoHistory.back();redoHistory.pop_back();
+    applyingHistory=true;
+    processor.state.replaceState(target);
+    applyingHistory=false;
+    lastObservedEditState=processor.state.copyState();
+    lastCommittedEditState=lastObservedEditState.createCopy();
+    editChangePending=false;
+    refreshHistoryButtons();
+}
+void ForceMultiCompressorAudioProcessorEditor::refreshHistoryButtons(){
+    const bool hasPendingEdit=editChangePending;
+    headerButtons[0].setEnabled(!undoHistory.empty()||hasPendingEdit);
+    headerButtons[1].setEnabled(!redoHistory.empty());
+}
+
 juce::File ForceMultiCompressorAudioProcessorEditor::favoriteStateFile() const{
     return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("Liberty Music Software").getChildFile("Force Multi Compressor").getChildFile("Presets").getChildFile("Favorites.txt");
 }

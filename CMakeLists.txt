@@ -45,4 +45,5 @@ target_link_libraries(ForceMultiCompressor PRIVATE
 enable_testing()
 add_executable(force_dsp_tests tests/dsp.cpp src/Dynamics.h)
 target_include_directories(force_dsp_tests PRIVATE src)
+target_link_libraries(force_dsp_tests PRIVATE juce::juce_core)
 add_test(NAME force_dsp_tests COMMAND force_dsp_tests)

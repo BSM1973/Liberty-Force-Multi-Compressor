@@ -5,7 +5,7 @@
 
 namespace {
 int fail(const char* message) {
-    std::cerr << message << '\\n';
+    std::cerr << message << '\n';
     return 1;
 }
 
@@ -40,8 +40,11 @@ int main() {
         processor.getStateInformation(presetState);
         ForceMultiCompressorAudioProcessor restoredPreset;
         restoredPreset.setStateInformation(presetState.getData(), static_cast<int>(presetState.getSize()));
+        auto restoredParameters = restoredPreset.state.copyState();
+        restoredParameters.removeProperty("currentProgram", nullptr);
+        restoredParameters.removeProperty("factoryPresetSelected", nullptr);
         if (restoredPreset.getCurrentProgram() != index || !restoredPreset.hasFactoryPresetSelection()
-            || !selectedState.isEquivalentTo(restoredPreset.state.copyState()))
+            || !selectedState.isEquivalentTo(restoredParameters))
             return fail("A factory preset did not survive a complete host state round-trip");
     }
 

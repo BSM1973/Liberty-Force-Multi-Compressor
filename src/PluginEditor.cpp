@@ -8,12 +8,12 @@ const std::array<juce::Colour,5> accents={juce::Colour::fromRGB(131,193,186),juc
 juce::Font interfaceFont(float height,int style=juce::Font::plain){return juce::Font("Arial",height,style);}
 juce::Point<int> initialEditorSize(){
     const auto* display=juce::Desktop::getInstance().getDisplays().getPrimaryDisplay();
-    if(display==nullptr)return {1147,765};
+    if(display==nullptr)return {778,519};
     const auto area=display->userArea;
-    const float fitWidth=static_cast<float>(area.getWidth())*.94f/2048.0f;
-    const float fitHeight=static_cast<float>(area.getHeight())*.94f/1365.0f;
-    const float scale=std::clamp(std::min({fitWidth,fitHeight,.56f}),.32f,.56f);
-    return {juce::roundToInt(2048.0f*scale),juce::roundToInt(1365.0f*scale)};
+    const float fitWidth=static_cast<float>(area.getWidth())*.90f/2048.0f;
+    const float fitHeight=static_cast<float>(area.getHeight())*.76f/1366.0f;
+    const float scale=std::clamp(std::min({fitWidth,fitHeight,.38f}),.28f,.38f);
+    return {juce::roundToInt(2048.0f*scale),juce::roundToInt(1366.0f*scale)};
 }
 juce::String bandPrefix(int i){return "band"+juce::String(i+1)+"_";}
 void setChoice(juce::AudioProcessorValueTreeState& state,const juce::String& id,int index){if(auto* p=state.getParameter(id))p->setValueNotifyingHost(p->convertTo0to1(static_cast<float>(index)));}
@@ -36,7 +36,7 @@ void ForceLookAndFeel::drawRotarySlider(juce::Graphics& g,int x,int y,int w,int 
 ForceMultiCompressorAudioProcessorEditor::ForceMultiCompressorAudioProcessorEditor(ForceMultiCompressorAudioProcessor& p)
     :AudioProcessorEditor(&p),processor(p),graph(*this){
     inputSpectrumDb.fill(-72.0f);outputSpectrumDb.fill(-72.0f);
-    setLookAndFeel(&look);const auto initialSize=initialEditorSize();setSize(initialSize.x,initialSize.y);setResizable(true,true);getConstrainer()->setSizeLimits(640,427,3072,2048);
+    setLookAndFeel(&look);const auto initialSize=initialEditorSize();setSize(initialSize.x,initialSize.y);setResizable(true,true);getConstrainer()->setSizeLimits(std::min(560,initialSize.x),std::min(373,initialSize.y),initialSize.x,initialSize.y);
     addAndMakeVisible(graph);
     addLabel(versionLabel,"MK I / 1.0",12,false,juce::Justification::centredRight);addLabel(brandLabel,"LIBERTY",35,true);addLabel(titleLabel,"FORCE  MULTI COMPRESSOR",37,false);addLabel(subtitleLabel,"MULTIBAND DYNAMICS PROCESSOR",14,true);addLabel(sectionLabel,"FREQUENCY & DYNAMICS",18,true);addLabel(sectionNote,"COMPLEMENTARY CROSSOVERS",14,true);addLabel(phaseLabel,"MINIMUM PHASE | NO LOOKAHEAD",12,true);addLabel(masterLabel,"MASTER",18,true);addLabel(masterNote,"SIGNAL MANAGEMENT",11,true);addLabel(footerLeft,"LIBERTY ENGINE | STEREO DYNAMICS",12,true);addLabel(footerCenter,"SHIFT + DRAG: FINE   /   DOUBLE-CLICK: VALUE   /   CTRL / CMD + CLICK: RESET",12,true,juce::Justification::centred);addLabel(footerRight,"FORCE SERIES",12,true,juce::Justification::centredRight);addLabel(circuitLabel,"CIRCUIT",15,true,juce::Justification::centredRight);addLabel(bandsLabel,"BANDS",15,true,juce::Justification::centredRight);addLabel(slopeLabel,"SLOPE",15,true,juce::Justification::centredRight);addLabel(presetCaption,"PRESET",13,true);
     for(int i=0;i<5;++i){

@@ -9,9 +9,9 @@ Liberty multiband dynamics plug-in built with JUCE 8. The initial native build t
 - Per-band threshold, ratio, attack, release, knee, makeup, wet mix, solo, mute, bypass and sidechain high-pass controls, with individual input, output and gain-reduction meters.
 - Stereo, dual-mono and mid/side modes, with shared dynamics state at full stereo link; host automation and state recall through JUCE APVTS.
 - 100 distinct factory programs organized by source and compression character, plus separately saved user preset XML files and working plug-in undo/redo.
-- GitHub Actions builds macOS ARM64 AU/VST3 and Windows x64 VST3 artifacts and runs the DSP quality test.
+- GitHub Actions builds macOS ARM64 AU/VST3 and Windows x64 VST3 artifacts; DSP and host integration tests cover the factory bank and 1x, 2x and 4x processing, with pluginval and Apple's auval validating the installed formats.
 
-The interface opens at the dimensions of the supplied 2048 × 1365 reference and can be resized. The live input/output spectrum uses a 2048-sample FFT; processing oversampling remains at 1x.
+The interface opens at the dimensions of the supplied 2048 × 1365 reference and can be resized. The live input/output spectrum uses a 2048-sample FFT. The Oversampling selector switches the processing engine between 1x, 2x and 4x using JUCE's polyphase IIR filters; processing latency is reported to the host.
 
 ## Build locally
 

@@ -174,12 +174,13 @@ int main() {
             return fail("AudioProcessor produced silence for a finite input signal");
     }
 
-    auto runTransparentCheck = [](bool useBypass) {
+    auto runTransparentCheck = [](int oversamplingMode, bool useBypass) {
         ForceMultiCompressorAudioProcessor audioProcessor;
         if (!setParameter(audioProcessor, "input", 0.0f)
             || !setParameter(audioProcessor, "output", 0.0f)
             || !setParameter(audioProcessor, "wet", useBypass ? 100.0f : 0.0f)
-            || !setParameter(audioProcessor, "bypass", useBypass ? 1.0f : 0.0f))
+            || !setParameter(audioProcessor, "bypass", useBypass ? 1.0f : 0.0f)
+            || !setParameter(audioProcessor, "oversampling", static_cast<float>(oversamplingMode)))
             return false;
         constexpr int blockSize = 1024;
         audioProcessor.prepareToPlay(48000.0, blockSize);
@@ -199,7 +200,9 @@ int main() {
                 }
             }
             audioProcessor.processBlock(buffer, midi);
-            if (useBypass || blockIndex == 2) {
+            const bool verifyThisBlock=useBypass?blockIndex>=static_cast<int>(oversamplingMode>0):blockIndex==2;
+            if (verifyThisBlock) {
+                const float tolerance=oversamplingMode==0?1.0e-7f:5.0e-3f;
                 for (int channel = 0; channel < 2; ++channel) {
                     const auto* data = buffer.getReadPointer(channel);
                     for (int sample = 0; sample < blockSize; ++sample) {
@@ -209,7 +212,7 @@ int main() {
                             const float phase=static_cast<float>(sourceIndex)*.013f;
                             delayedExpected=.2f*std::sin(phase)+.05f*std::cos(phase*.37f);
                         }
-                        if (std::abs(data[sample] - delayedExpected) > 1.0e-7f)
+                        if (std::abs(data[sample] - delayedExpected) > tolerance)
                             return false;
                     }
                 }
@@ -219,10 +222,12 @@ int main() {
         }
         return true;
     };
-    if (!runTransparentCheck(true))
-        return fail("Host bypass did not reproduce the dry input exactly");
-    if (!runTransparentCheck(false))
-        return fail("A settled 0 percent dry/wet setting changed the input");
+    for(int oversamplingMode=0;oversamplingMode<3;++oversamplingMode){
+        if (!runTransparentCheck(oversamplingMode,true))
+            return fail("Host bypass changed the latency-aligned dry signal");
+        if (!runTransparentCheck(oversamplingMode,false))
+            return fail("A settled 0 percent dry/wet setting changed the latency-aligned input");
+    }
     std::cout << "AudioProcessor program/state, audio, bypass and dry/wet checks passed\\n";
     return 0;
 }

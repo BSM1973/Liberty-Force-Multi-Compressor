@@ -35,6 +35,45 @@ int main() {
             return fail("Factory program selection failed through the AudioProcessor interface");
     }
 
+    juce::StringArray uniqueProgramNames;
+    for (int index = 0; index < processor.getNumPrograms(); ++index) {
+        const auto name = processor.getProgramName(index);
+        if (uniqueProgramNames.contains(name))
+            return fail("Factory program names are not unique");
+        uniqueProgramNames.add(name);
+    }
+
+    constexpr double presetRenderRates[] = {44100.0, 48000.0, 96000.0, 192000.0};
+    for (double rate : presetRenderRates) {
+        ForceMultiCompressorAudioProcessor presetProcessor;
+        presetProcessor.prepareToPlay(rate, 256);
+        juce::AudioBuffer<float> presetBuffer(2, 256);
+        juce::MidiBuffer presetMidi;
+        for (int presetIndex = 0; presetIndex < presetProcessor.getNumPrograms(); ++presetIndex) {
+            presetProcessor.setCurrentProgram(presetIndex);
+            for (int channel = 0; channel < presetBuffer.getNumChannels(); ++channel) {
+                auto* data = presetBuffer.getWritePointer(channel);
+                for (int sample = 0; sample < presetBuffer.getNumSamples(); ++sample) {
+                    const double time = static_cast<double>(presetIndex * presetBuffer.getNumSamples() + sample) / rate;
+                    data[sample] = 0.3f * std::sin(2.0 * 3.141592653589793 * (110.0 + presetIndex * 17.0) * time)
+                                 + 0.08f * std::sin(2.0 * 3.141592653589793 * 997.0 * time);
+                }
+            }
+            presetProcessor.processBlock(presetBuffer, presetMidi);
+            double energy = 0.0;
+            for (int channel = 0; channel < presetBuffer.getNumChannels(); ++channel) {
+                const auto* data = presetBuffer.getReadPointer(channel);
+                for (int sample = 0; sample < presetBuffer.getNumSamples(); ++sample) {
+                    if (!std::isfinite(data[sample]))
+                        return fail("A factory preset emitted a non-finite sample");
+                    energy += static_cast<double>(data[sample]) * data[sample];
+                }
+            }
+            if (energy <= 1.0e-8)
+                return fail("A factory preset rendered silence");
+        }
+    }
+
     processor.setCurrentProgram(72);
     juce::MemoryBlock factoryState;
     processor.getStateInformation(factoryState);

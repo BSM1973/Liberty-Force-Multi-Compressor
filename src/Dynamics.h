@@ -129,7 +129,9 @@ struct Compressor {
         sidechainInputState=input;sidechainOutputState=static_cast<float>(filtered);
         return input+(sidechainOutputState-input)*amount;
     }
-    float envelope=0, slowEnvelope=0, rmsEnvelope=0, sidechainInputState=0, sidechainOutputState=0, activity=0, gainReductionDb=0;
+    float envelope=0, slowEnvelope=0;
+    double rmsEnvelope=0.0;
+    float sidechainInputState=0, sidechainOutputState=0, activity=0, gainReductionDb=0;
     float adaptiveActivitySampleRate=0.0f, adaptiveActivityCoefficient=0.0f;
     float sidechainFilterSampleRate=0.0f, sidechainFilterFrequency=0.0f, sidechainFilterCoefficient=1.0f;
     float filterSidechain(float input,float sampleRate,float hpHz) noexcept {
@@ -162,11 +164,11 @@ struct Compressor {
         switch(circuit){
             case Circuit::clean: break;
             case Circuit::vca: {
-                const float energy=peak*peak;
+                const double energy=static_cast<double>(peak)*static_cast<double>(peak);
                 const float rmsMs=energy>rmsEnvelope?baseAttack*1.35f:baseRelease*.85f;
                 const float rmsCoeff=std::exp(-1.0f/(std::max(.1f,rmsMs)*.001f*safeRate));
-                rmsEnvelope=rmsCoeff*rmsEnvelope+(1.0f-rmsCoeff)*energy;
-                sensed=std::sqrt(std::max(0.0f,rmsEnvelope));
+                rmsEnvelope=static_cast<double>(rmsCoeff)*rmsEnvelope+static_cast<double>(1.0f-rmsCoeff)*energy;
+                sensed=static_cast<float>(std::sqrt(std::max(0.0,rmsEnvelope)));
                 attackScale=.8f;releaseScale=.9f;
                 break;
             }

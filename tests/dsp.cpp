@@ -189,6 +189,14 @@ int main(){
     if(!std::isfinite(extremeOutput)||extremeOutput!=maxFloat){std::cerr<<"Makeup gain overflow was not safely bounded\\n";return 15;}
     const float negativeExtremeOutput=extremeCompressor.process(-maxFloat,0.0f,48000.0f,-18.0f,1.0f,10.0f,120.0f,0.0f,24.0f,1.0f,force::Circuit::clean);
     if(!std::isfinite(negativeExtremeOutput)||negativeExtremeOutput!=-maxFloat){std::cerr<<"Negative makeup gain overflow was not safely bounded\\n";return 15;}
+    for(int algorithm=0;algorithm<=5;++algorithm){
+        force::Compressor stress;
+        const auto circuit=static_cast<force::Circuit>(algorithm);
+        const float hostile=stress.process(.5f,maxFloat,48000.0f,-18.0f,4.0f,10.0f,120.0f,6.0f,0.0f,1.0f,circuit);
+        if(!std::isfinite(hostile)||!std::isfinite(stress.envelope)||!std::isfinite(stress.slowEnvelope)||!std::isfinite(stress.rmsEnvelope)||!std::isfinite(stress.activity)||!std::isfinite(stress.gainReductionDb)){std::cerr<<"Extreme detector contaminated compressor algorithm "<<algorithm<<"\\n";return 24;}
+        const float recovered=stress.process(.25f,.3f,48000.0f,-18.0f,4.0f,10.0f,120.0f,6.0f,0.0f,1.0f,circuit);
+        if(!std::isfinite(recovered)||!std::isfinite(stress.envelope)||!std::isfinite(stress.rmsEnvelope)){std::cerr<<"Compressor algorithm "<<algorithm<<" failed to recover after extreme detector level\\n";return 24;}
+    }
     force::Compressor linkedLeft,linkedRight;
     for(int n=0;n<static_cast<int>(sr*.05);++n){
         linkedLeft.process(.8f,.8f,sr,-18.0f,4.0f,8.0f,120.0f,6.0f,0.0f,1.0f,force::Circuit::clean);

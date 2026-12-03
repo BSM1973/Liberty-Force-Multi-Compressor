@@ -45,8 +45,11 @@ int main() {
     }
 
     constexpr double presetRenderRates[] = {44100.0, 48000.0, 96000.0, 192000.0};
-    for (double rate : presetRenderRates) {
+    for(int oversamplingMode=0;oversamplingMode<3;++oversamplingMode){
+      for (double rate : presetRenderRates) {
         ForceMultiCompressorAudioProcessor presetProcessor;
+        if(!setParameter(presetProcessor,"oversampling",static_cast<float>(oversamplingMode)))
+            return fail("Oversampling control missing from factory bank qualification");
         presetProcessor.prepareToPlay(rate, 256);
         juce::AudioBuffer<float> presetBuffer(2, 256);
         juce::MidiBuffer presetMidi;
@@ -73,6 +76,7 @@ int main() {
             if (energy <= 1.0e-8)
                 return fail("A factory preset rendered silence");
         }
+      }
     }
 
     processor.setCurrentProgram(72);

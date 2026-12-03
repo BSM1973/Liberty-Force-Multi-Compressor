@@ -141,6 +141,8 @@ int main() {
             if(blockIndex==0){
                 hostileInputBuffer.setSample(0,77,std::numeric_limits<float>::quiet_NaN());
                 hostileInputBuffer.setSample(1,151,std::numeric_limits<float>::infinity());
+                hostileInputBuffer.setSample(0,201,std::numeric_limits<float>::max());
+                hostileInputBuffer.setSample(1,202,-std::numeric_limits<float>::max());
             }
             hostileInputProcessor.processBlock(hostileInputBuffer,hostileInputMidi);
             double blockEnergy=0.0;

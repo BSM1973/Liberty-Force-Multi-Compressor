@@ -38,10 +38,11 @@ void ForceMultiCompressorAudioProcessor::releaseResources(){}
 void ForceMultiCompressorAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,juce::MidiBuffer& midi){
     juce::ScopedNoDenormals noDenormals;(void)midi;
     const int channels=std::min(2,buffer.getNumChannels()),hostSamples=buffer.getNumSamples();if(channels==0)return;
+    constexpr float maximumSafeInputSample=1.0e20f;
     for(int channel=0;channel<channels;++channel){
         auto* input=buffer.getWritePointer(channel);
         for(int sample=0;sample<hostSamples;++sample)
-            if(!std::isfinite(input[sample]))input[sample]=0.0f;
+            input[sample]=std::isfinite(input[sample])?std::clamp(input[sample],-maximumSafeInputSample,maximumSafeInputSample):0.0f;
     }
     const int requestedOversampling=std::clamp(static_cast<int>(value("oversampling")),0,2);
     const int oversamplingFactor=requestedOversampling==0?1:requestedOversampling==1?2:4;

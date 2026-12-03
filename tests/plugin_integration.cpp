@@ -175,6 +175,32 @@ int main() {
                     return fail("Extreme finite input emitted a non-finite output");
     }
 
+    for(int oversamplingMode=0;oversamplingMode<3;++oversamplingMode){
+        ForceMultiCompressorAudioProcessor monoProcessor;
+        if(!setParameter(monoProcessor,"oversampling",static_cast<float>(oversamplingMode)))
+            return fail("Oversampling control missing from mono layout test");
+        auto monoLayout=monoProcessor.getBusesLayout();
+        monoLayout.inputBuses.set(0,juce::AudioChannelSet::mono());
+        monoLayout.outputBuses.set(0,juce::AudioChannelSet::mono());
+        if(!monoProcessor.setBusesLayout(monoLayout))
+            return fail("Processor rejected the supported mono bus layout");
+        monoProcessor.prepareToPlay(48000.0,256);
+        juce::AudioBuffer<float> monoBuffer(1,256);
+        for(int sample=0;sample<monoBuffer.getNumSamples();++sample)
+            monoBuffer.setSample(0,sample,.25f*std::sin(.037f*static_cast<float>(sample)));
+        juce::MidiBuffer monoMidi;
+        monoProcessor.processBlock(monoBuffer,monoMidi);
+        double monoEnergy=0.0;
+        for(int sample=0;sample<monoBuffer.getNumSamples();++sample){
+            const float output=monoBuffer.getSample(0,sample);
+            if(!std::isfinite(output))
+                return fail("Mono processing emitted a non-finite sample");
+            monoEnergy+=static_cast<double>(output)*output;
+        }
+        if(monoEnergy<=1.0e-8)
+            return fail("Mono processing produced silence");
+    }
+
     ForceMultiCompressorAudioProcessor switchingProcessor;
     switchingProcessor.prepareToPlay(48000.0, 256);
     const int fixedReportedLatency=switchingProcessor.getLatencySamples();

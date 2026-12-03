@@ -86,13 +86,13 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Force-Multi-Compressor-VST3-macOS-ARM64
-          path: build/ForceMultiCompressor_artefacts/Release/VST3/Force Multi Compressor.vst3
+          path: build/ForceMultiCompressor_artefacts/Release/VST3/*
       - name: Upload macOS AU component
         if: runner.os == 'macOS'
         uses: actions/upload-artifact@v4
         with:
           name: Force-Multi-Compressor-AU-macOS-ARM64
-          path: build/ForceMultiCompressor_artefacts/Release/AU/Force Multi Compressor.component
+          path: build/ForceMultiCompressor_artefacts/Release/AU/*
       - name: Upload Windows VST3 bundle
         if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4

@@ -22,7 +22,7 @@ void ForceLookAndFeel::drawRotarySlider(juce::Graphics& g,int x,int y,int w,int 
 ForceMultiCompressorAudioProcessorEditor::ForceMultiCompressorAudioProcessorEditor(ForceMultiCompressorAudioProcessor& p)
     :AudioProcessorEditor(&p),processor(p),graph(*this){
     inputSpectrumDb.fill(-72.0f);outputSpectrumDb.fill(-72.0f);
-    setLookAndFeel(&look);setSize(2048,1366);setResizable(true,true);getConstrainer()->setSizeLimits(1320,900,3072,2048);
+    setLookAndFeel(&look);setSize(2048,1365);setResizable(true,true);getConstrainer()->setSizeLimits(1320,900,3072,2048);
     addAndMakeVisible(graph);
     addLabel(versionLabel,"MK I / 1.0",12,false,juce::Justification::centredRight);addLabel(brandLabel,"LIBERTY",35,true);addLabel(titleLabel,"FORCE  MULTI COMPRESSOR",37,false);addLabel(subtitleLabel,"MULTIBAND DYNAMICS PROCESSOR",14,true);addLabel(sectionLabel,"FREQUENCY & DYNAMICS",18,true);addLabel(sectionNote,"COMPLEMENTARY CROSSOVERS",14,true);addLabel(phaseLabel,"MINIMUM PHASE · NO LOOKAHEAD",12,true);addLabel(masterLabel,"MASTER",18,true);addLabel(masterNote,"SIGNAL MANAGEMENT",11,true);addLabel(footerLeft,"●  LIBERTY ENGINE · STEREO DYNAMICS",12,true);addLabel(footerCenter,"SHIFT + DRAG: FINE   /   DOUBLE-CLICK: VALUE   /   CTRL / CMD + CLICK: RESET",12,true,juce::Justification::centred);addLabel(footerRight,"FORCE SERIES",12,true,juce::Justification::centredRight);addLabel(circuitLabel,"CIRCUIT",15,true,juce::Justification::centredRight);addLabel(bandsLabel,"BANDS",15,true,juce::Justification::centredRight);addLabel(slopeLabel,"SLOPE",15,true,juce::Justification::centredRight);addLabel(presetCaption,"PRESET",13,true);
     for(int i=0;i<5;++i){

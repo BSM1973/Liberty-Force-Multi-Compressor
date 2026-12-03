@@ -118,6 +118,27 @@ int main() {
         }
     }
 
+    ForceMultiCompressorAudioProcessor switchingProcessor;
+    switchingProcessor.prepareToPlay(48000.0, 256);
+    juce::AudioBuffer<float> switchingBuffer(2, 256);
+    juce::MidiBuffer switchingMidi;
+    constexpr int oversamplingSequence[] = {1, 2, 0, 2, 1, 0};
+    for (int mode : oversamplingSequence) {
+        if (!setParameter(switchingProcessor, "oversampling", static_cast<float>(mode)))
+            return fail("Oversampling mode could not be changed while processing");
+        for (int channel = 0; channel < 2; ++channel)
+            for (int sample = 0; sample < switchingBuffer.getNumSamples(); ++sample)
+                switchingBuffer.setSample(channel, sample, 0.25f * std::sin(0.031f * static_cast<float>(sample + channel)));
+        switchingProcessor.processBlock(switchingBuffer, switchingMidi);
+        if ((mode == 0 && switchingProcessor.getLatencySamples() != 0)
+            || (mode != 0 && switchingProcessor.getLatencySamples() <= 0))
+            return fail("Oversampling mode did not update host-reported latency");
+        for (int channel = 0; channel < 2; ++channel)
+            for (int sample = 0; sample < switchingBuffer.getNumSamples(); ++sample)
+                if (!std::isfinite(switchingBuffer.getSample(channel, sample)))
+                    return fail("Switching oversampling mode emitted a non-finite sample");
+    }
+
     constexpr double rates[] = {44100.0, 48000.0, 96000.0, 192000.0};
     for (double rate : rates) {
         ForceMultiCompressorAudioProcessor audioProcessor;

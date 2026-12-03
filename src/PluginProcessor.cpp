@@ -92,7 +92,7 @@ void ForceMultiCompressorAudioProcessor::processBlock(juce::AudioBuffer<float>& 
         for(int b=0;b<bandCount;++b){const auto circuit=circuits[std::clamp(circuitIndices[static_cast<size_t>(b)],0,5)];auto& smoother=bandSmoothers[static_cast<size_t>(b)];const float threshold=smoother.threshold.getNextValue(),ratio=std::max(1.0f,smoother.ratio.getNextValue()),attack=smoother.attack.getNextValue(),release=smoother.release.getNextValue(),knee=smoother.knee.getNextValue(),makeup=smoother.makeup.getNextValue(),mix=smoother.mix.getNextValue(),sidechainPole=smoother.sidechainPole.getNextValue(),sidechainMix=smoother.sidechainMix.getNextValue(),compression=smoother.compression.getNextValue(),audibility=smoother.audibility.getNextValue();float detectorLevels[2]{};for(int ch=0;ch<channels;++ch)detectorLevels[ch]=std::abs(compressors[b][ch].filterSidechainWithCoefficient(bands[b][ch],sidechainPole,sidechainMix));const float detector=std::max(detectorLevels[0],detectorLevels[1]);
             if(channels>1&&link>=.999f){
                 auto& shared=compressors[b][0];
-                const float linkedGain=shared.process(1.0f,detector,sampleRate,threshold,ratio,attack,release,knee,makeup,mix,circuit);
+                const float linkedGain=shared.process(1.0f,detector,static_cast<float>(sampleRate),threshold,ratio,attack,release,knee,makeup,mix,circuit);
                 compressors[b][1].copyGainStateFrom(shared);
                 for(int ch=0;ch<channels;++ch){
                     const float local=std::abs(bands[b][ch]);bandInputPeak[static_cast<size_t>(b)]=std::max(bandInputPeak[static_cast<size_t>(b)],local);
@@ -104,7 +104,7 @@ void ForceMultiCompressorAudioProcessor::processBlock(juce::AudioBuffer<float>& 
                 for(int ch=0;ch<channels;++ch){
                     const float local=std::abs(bands[b][ch]);bandInputPeak[static_cast<size_t>(b)]=std::max(bandInputPeak[static_cast<size_t>(b)],local);
                     const float linked=detectorLevels[ch]*(1.0f-link)+detector*link;
-                    const float compressed=compressors[b][ch].process(bands[b][ch],linked,sampleRate,threshold,ratio,attack,release,knee,makeup,mix,circuit);
+                    const float compressed=compressors[b][ch].process(bands[b][ch],linked,static_cast<float>(sampleRate),threshold,ratio,attack,release,knee,makeup,mix,circuit);
                     const float processed=bands[b][ch]+(compressed-bands[b][ch])*compression;
                     if(audibility>0.0001f){summed[ch]+=processed*audibility;bandOutputPeak[static_cast<size_t>(b)]=std::max(bandOutputPeak[static_cast<size_t>(b)],std::abs(processed));}
                 }

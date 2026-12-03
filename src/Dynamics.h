@@ -232,6 +232,12 @@ struct Compressor {
         adaptiveActivitySampleRate=other.adaptiveActivitySampleRate;
         adaptiveActivityCoefficient=other.adaptiveActivityCoefficient;
     }
-    void reset() noexcept { envelope=slowEnvelope=rmsEnvelope=sidechainInputState=sidechainOutputState=activity=gainReductionDb=0; }
+    void reset() noexcept {
+        envelope=slowEnvelope=sidechainInputState=sidechainOutputState=activity=gainReductionDb=0.0f;
+        rmsEnvelope=0.0;
+        adaptiveActivitySampleRate=adaptiveActivityCoefficient=0.0f;
+        sidechainFilterSampleRate=sidechainFilterFrequency=0.0f;
+        sidechainFilterCoefficient=1.0f;
+    }
 };
 }

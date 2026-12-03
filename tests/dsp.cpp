@@ -257,7 +257,7 @@ int main(){
         }
         haveModelReference=true;
     }
-    comp.filterSidechain(.75f,sr,120.0f);comp.reset();if(comp.envelope!=0||comp.slowEnvelope!=0||comp.rmsEnvelope!=0||comp.sidechainInputState!=0||comp.sidechainOutputState!=0||comp.activity!=0){std::cerr<<"Compressor reset failed\n";return 4;}
+    comp.filterSidechain(.75f,sr,120.0f);comp.reset();if(comp.envelope!=0||comp.slowEnvelope!=0||comp.rmsEnvelope!=0||comp.sidechainInputState!=0||comp.sidechainOutputState!=0||comp.activity!=0||comp.gainReductionDb!=0||comp.adaptiveActivitySampleRate!=0||comp.adaptiveActivityCoefficient!=0||comp.sidechainFilterSampleRate!=0||comp.sidechainFilterFrequency!=0||comp.sidechainFilterCoefficient!=1.0f){std::cerr<<"Compressor reset failed\n";return 4;}
     const float invalid=std::numeric_limits<float>::quiet_NaN(),infinite=std::numeric_limits<float>::infinity();
     for(force::Circuit circuit:circuits){
         force::Compressor hostile;

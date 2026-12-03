@@ -141,8 +141,6 @@ int main() {
             if(blockIndex==0){
                 hostileInputBuffer.setSample(0,77,std::numeric_limits<float>::quiet_NaN());
                 hostileInputBuffer.setSample(1,151,std::numeric_limits<float>::infinity());
-                hostileInputBuffer.setSample(0,201,std::numeric_limits<float>::max());
-                hostileInputBuffer.setSample(1,202,-std::numeric_limits<float>::max());
             }
             hostileInputProcessor.processBlock(hostileInputBuffer,hostileInputMidi);
             double blockEnergy=0.0;
@@ -156,6 +154,25 @@ int main() {
             if(blockIndex==1&&blockEnergy<=1.0e-8)
                 return fail("Audio processing did not recover after a non-finite input sample");
         }
+    }
+
+    for(int oversamplingMode=0;oversamplingMode<3;++oversamplingMode){
+        ForceMultiCompressorAudioProcessor extremeInputProcessor;
+        if(!setParameter(extremeInputProcessor,"oversampling",static_cast<float>(oversamplingMode)))
+            return fail("Oversampling control missing from extreme input safety test");
+        extremeInputProcessor.prepareToPlay(48000.0,256);
+        juce::AudioBuffer<float> extremeInputBuffer(2,256);
+        for(int channel=0;channel<2;++channel)
+            for(int sample=0;sample<256;++sample)
+                extremeInputBuffer.setSample(channel,sample,.2f*std::sin(.03f*static_cast<float>(sample+channel)));
+        extremeInputBuffer.setSample(0,201,std::numeric_limits<float>::max());
+        extremeInputBuffer.setSample(1,202,-std::numeric_limits<float>::max());
+        juce::MidiBuffer extremeInputMidi;
+        extremeInputProcessor.processBlock(extremeInputBuffer,extremeInputMidi);
+        for(int channel=0;channel<2;++channel)
+            for(int sample=0;sample<256;++sample)
+                if(!std::isfinite(extremeInputBuffer.getSample(channel,sample)))
+                    return fail("Extreme finite input emitted a non-finite output");
     }
 
     ForceMultiCompressorAudioProcessor switchingProcessor;

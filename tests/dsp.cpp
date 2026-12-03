@@ -11,7 +11,7 @@ int main(){
     std::set<std::string> uniqueFactoryNames;
     for(const auto& name:factoryNames){
         const auto text=name.toStdString();
-        if(text.empty()||text.find(" — ")==std::string::npos||!uniqueFactoryNames.insert(text).second){std::cerr<<"Factory preset names are missing or duplicated\\n";return 20;}
+        if(text.empty()||text.find(" - ")==std::string::npos||!uniqueFactoryNames.insert(text).second){std::cerr<<"Factory preset names are missing or duplicated\\n";return 20;}
     }
     if(factoryNames.size()!=100||uniqueFactoryNames.size()!=100){std::cerr<<"Factory preset bank does not contain 100 unique programs\\n";return 20;}
     std::set<std::array<double,64>> uniquePresetSettings;

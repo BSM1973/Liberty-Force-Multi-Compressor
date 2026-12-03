@@ -135,6 +135,8 @@ int main(){
     const double doubleMax=std::numeric_limits<double>::max(),doubleInfinity=std::numeric_limits<double>::infinity(),doubleNaN=std::numeric_limits<double>::quiet_NaN();
     const float floatMax=std::numeric_limits<float>::max();
     if(force::safeAudioOutput(doubleMax)!=floatMax||force::safeAudioOutput(-doubleMax)!=-floatMax||force::safeAudioOutput(doubleInfinity)!=0.0f||force::safeAudioOutput(doubleNaN)!=0.0f||force::safeAudioOutput(1.25)!=1.25f){std::cerr<<"Final audio output limiting failed\\n";return 22;}
+    const double extremeWet=static_cast<double>(floatMax)*5.0;
+    if(force::mixAudioOutput(.25f,extremeWet,1.0f,1.0f,0.0f)!=floatMax||force::mixAudioOutput(-.25f,-extremeWet,1.0f,1.0f,0.0f)!=-floatMax||force::mixAudioOutput(.25f,doubleInfinity,1.0f,1.0f,0.0f)!=0.0f||force::mixAudioOutput(.25f,doubleNaN,1.0f,1.0f,0.0f)!=0.0f||force::mixAudioOutput(.25f,100.0,1.0f,1.0f,1.0f)!=.25f){std::cerr<<"Safe final dry/wet mix failed\\n";return 23;}
     const float notANumber=std::numeric_limits<float>::quiet_NaN(),infinity=std::numeric_limits<float>::infinity();
     if(force::finiteValue(notANumber,-18.0f)!=-18.0f||force::finiteValue(infinity,2.0f)!=2.0f||force::finiteValue(-infinity,20.0f)!=20.0f||force::finiteSample(notANumber)!=0.0f||force::finiteSample(infinity)!=0.0f||force::finiteSample(-infinity)!=0.0f||force::finiteSample(.5f)!=.5f){std::cerr<<"Audio input sanitization failed\\n";return 10;}
     for(int splitCount=2;splitCount<=4;++splitCount){

@@ -13,6 +13,15 @@ inline float safeAudioOutput(double value) noexcept {
     const double limit=static_cast<double>(std::numeric_limits<float>::max());
     return static_cast<float>(std::clamp(value,-limit,limit));
 }
+inline float mixAudioOutput(float dry,double wet,float amount,float gain,float bypass) noexcept {
+    const double safeDry=std::isfinite(dry)?static_cast<double>(dry):0.0;
+    const double safeWet=std::isfinite(wet)?wet:0.0;
+    const double safeAmount=std::clamp(std::isfinite(amount)?static_cast<double>(amount):0.0,0.0,1.0);
+    const double safeGain=std::isfinite(gain)?static_cast<double>(gain):1.0;
+    const double safeBypass=std::clamp(std::isfinite(bypass)?static_cast<double>(bypass):0.0,0.0,1.0);
+    const double mixed=(safeDry*(1.0-safeAmount)+safeWet*safeAmount)*safeGain;
+    return safeAudioOutput(mixed*(1.0-safeBypass)+safeDry*safeBypass);
+}
 
 struct Biquad {
     double b0=1, b1=0, b2=0, a1=0, a2=0;

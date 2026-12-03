@@ -75,7 +75,23 @@ struct ComplementarySplit {
 };
 
 enum class Circuit { clean, vca, fet, opto, variMu, adaptive };
+inline float sidechainHighPassPole(float sampleRate,float cutoffHz) noexcept {
+    const float rate=std::isfinite(sampleRate)&&sampleRate>=1000.0f?std::min(sampleRate,768000.0f):48000.0f;
+    const float frequency=std::clamp(std::isfinite(cutoffHz)?cutoffHz:20.0f,10.0f,rate*.45f);
+    const float warped=std::tan(3.14159265359f*frequency/rate);
+    return (1.0f-warped)/(1.0f+warped);
+}
+
 struct Compressor {
+    float filterSidechainWithCoefficient(float input,float coefficient,float amount) noexcept {
+        if(!std::isfinite(input)){sidechainInputState=sidechainOutputState=0.0f;return 0.0f;}
+        coefficient=std::clamp(finiteValue(coefficient,0.0f),-.99f,.999f);
+        amount=std::clamp(finiteValue(amount,0.0f),0.0f,1.0f);
+        const double filtered=((1.0+coefficient)*.5)*(static_cast<double>(input)-sidechainInputState)+static_cast<double>(coefficient)*sidechainOutputState;
+        if(!std::isfinite(filtered)||std::abs(filtered)>std::numeric_limits<float>::max()){sidechainInputState=sidechainOutputState=0.0f;return 0.0f;}
+        sidechainInputState=input;sidechainOutputState=static_cast<float>(filtered);
+        return input+(sidechainOutputState-input)*amount;
+    }
     float envelope=0, slowEnvelope=0, rmsEnvelope=0, sidechainInputState=0, sidechainOutputState=0, activity=0, gainReductionDb=0;
     float adaptiveActivitySampleRate=0.0f, adaptiveActivityCoefficient=0.0f;
     float sidechainFilterSampleRate=0.0f, sidechainFilterFrequency=0.0f, sidechainFilterCoefficient=1.0f;
@@ -87,14 +103,9 @@ struct Compressor {
         if(sampleRate!=sidechainFilterSampleRate||hpHz!=sidechainFilterFrequency){
             sidechainFilterSampleRate=sampleRate;
             sidechainFilterFrequency=hpHz;
-            const float warpedFrequency=std::tan(3.14159265359f*hpHz/sampleRate);
-            sidechainFilterCoefficient=(1.0f-warpedFrequency)/(1.0f+warpedFrequency);
+            sidechainFilterCoefficient=sidechainHighPassPole(sampleRate,hpHz);
         }
-        const float inputCoefficient=(1.0f+sidechainFilterCoefficient)*0.5f;
-        const float output=inputCoefficient*(input-sidechainInputState)+sidechainFilterCoefficient*sidechainOutputState;
-        sidechainInputState=input;
-        sidechainOutputState=std::isfinite(output)?output:0.0f;
-        return sidechainOutputState;
+        return filterSidechainWithCoefficient(input,sidechainFilterCoefficient,1.0f);
     }
     float process(float input,float detector,float sampleRate,float threshold,float ratio,float attackMs,float releaseMs,float kneeDb,float makeupDb,float mix,Circuit circuit) noexcept {
         input=std::isfinite(input)?input:0.0f;

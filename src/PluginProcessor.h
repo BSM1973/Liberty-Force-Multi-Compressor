@@ -69,9 +69,9 @@ private:
         std::atomic<float>* sidechainHp=nullptr;
     };
     struct BandSmoothers {
-        juce::SmoothedValue<float> threshold,ratio,attack,release,knee,makeup,mix,sidechainHp,compression,audibility;
+        juce::SmoothedValue<float> threshold,ratio,attack,release,knee,makeup,mix,sidechainPole,sidechainMix,compression,audibility;
         void reset(double sampleRate,double seconds) {
-            for(auto* smoother:{&threshold,&ratio,&attack,&release,&knee,&makeup,&mix,&sidechainHp,&compression,&audibility})smoother->reset(sampleRate,seconds);
+            for(auto* smoother:{&threshold,&ratio,&attack,&release,&knee,&makeup,&mix,&sidechainPole,&sidechainMix,&compression,&audibility})smoother->reset(sampleRate,seconds);
         }
     };
     std::array<BandParameterPointers,5> bandParameterPointers{};

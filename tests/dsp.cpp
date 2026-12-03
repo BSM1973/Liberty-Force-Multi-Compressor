@@ -101,7 +101,7 @@ int main(){
                 const int total=static_cast<int>(rate*.2),measureFrom=static_cast<int>(rate*.1);
                 for(int n=0;n<total;++n){
                     const float input=std::sin(2.0*3.141592653589793*frequency*n/rate);
-                    const float output=filter.filterSidechain(input,static_cast<float>(rate),static_cast<float>(cutoff));
+                    const float output=filter.filterSidechainWithCoefficient(input,force::sidechainHighPassPole(static_cast<float>(rate),static_cast<float>(cutoff)),1.0f);
                     if(n>=measureFrom){inputEnergy+=input*input;outputEnergy+=output*output;}
                 }
                 return std::sqrt(outputEnergy/inputEnergy);

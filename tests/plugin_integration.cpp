@@ -84,6 +84,45 @@ int main() {
             return fail("AudioProcessor produced silence for a finite input signal");
     }
 
-    std::cout << "AudioProcessor programs, state restore, and four sample rates passed\\n";
+    auto runTransparentCheck = [](bool useBypass) {
+        ForceMultiCompressorAudioProcessor audioProcessor;
+        if (!setParameter(audioProcessor, "input", 0.0f)
+            || !setParameter(audioProcessor, "output", 0.0f)
+            || !setParameter(audioProcessor, "wet", useBypass ? 100.0f : 0.0f)
+            || !setParameter(audioProcessor, "bypass", useBypass ? 1.0f : 0.0f))
+            return false;
+        constexpr int blockSize = 1024;
+        audioProcessor.prepareToPlay(48000.0, blockSize);
+        juce::MidiBuffer midi;
+        for (int blockIndex = 0; blockIndex < 3; ++blockIndex) {
+            juce::AudioBuffer<float> buffer(2, blockSize);
+            float expected[2][blockSize]{};
+            for (int channel = 0; channel < 2; ++channel) {
+                auto* data = buffer.getWritePointer(channel);
+                for (int sample = 0; sample < blockSize; ++sample) {
+                    const float phase = static_cast<float>(blockIndex * blockSize + sample) * .013f;
+                    expected[channel][sample] = .2f * std::sin(phase) + .05f * std::cos(phase * .37f);
+                    data[sample] = expected[channel][sample];
+                }
+            }
+            audioProcessor.processBlock(buffer, midi);
+            if (useBypass || blockIndex == 2) {
+                for (int channel = 0; channel < 2; ++channel) {
+                    const auto* data = buffer.getReadPointer(channel);
+                    for (int sample = 0; sample < blockSize; ++sample)
+                        if (std::abs(data[sample] - expected[channel][sample]) > 1.0e-7f)
+                            return false;
+                }
+                if (useBypass)
+                    return true;
+            }
+        }
+        return true;
+    };
+    if (!runTransparentCheck(true))
+        return fail("Host bypass did not reproduce the dry input exactly");
+    if (!runTransparentCheck(false))
+        return fail("A settled 0 percent dry/wet setting changed the input");
+    std::cout << "AudioProcessor program/state, audio, bypass and dry/wet checks passed\\n";
     return 0;
 }

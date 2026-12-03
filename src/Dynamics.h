@@ -131,7 +131,8 @@ struct Compressor {
                 attackScale=1.8f;releaseScale=1.7f;kneeScale=2.0f;
                 break;
             case Circuit::adaptive: {
-                activity+=.0025f*(std::abs(peak-envelope)-activity);
+                const float activityCoeff=1.0f-std::exp(-1.0f/(8.0e-3f*safeRate));
+                activity+=activityCoeff*(std::abs(peak-envelope)-activity);
                 attackScale=std::clamp(.65f+activity*2.0f,.65f,1.5f);
                 releaseScale=std::clamp(2.2f-activity*5.0f,.55f,2.2f);
                 kneeScale=1.5f;

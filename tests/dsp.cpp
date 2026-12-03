@@ -116,6 +116,19 @@ int main(){
     if(modelResponse[3][1]>modelResponse[0][1]-1.0f){std::cerr<<"Opto mode is not showing its slow optical response\n";return 3;}
     if(modelResponse[4][1]>modelResponse[0][1]-1.0f){std::cerr<<"Vari-Mu mode is not showing its adaptive ratio curve\n";return 3;}
     if(modelResponse[5][0]<modelResponse[0][0]+.2f){std::cerr<<"Adaptive mode is not adapting its transient response\n";return 3;}
+    float adaptiveActivityAt44100=0.0f;
+    constexpr double adaptiveRates[]={44100.0,48000.0,88200.0,96000.0,192000.0};
+    for(double rate:adaptiveRates){
+        force::Compressor adaptiveRate;
+        const int total=static_cast<int>(rate*.5);
+        for(int n=0;n<total;++n){
+            const double seconds=static_cast<double>(n)/rate;
+            const float detector=seconds<.20?.15f:seconds<.25?.95f:.08f;
+            adaptiveRate.process(0.0f,detector,static_cast<float>(rate),-18.0f,4.0f,8.0f,120.0f,6.0f,0.0f,1.0f,force::Circuit::adaptive);
+        }
+        if(rate==44100.0)adaptiveActivityAt44100=adaptiveRate.activity;
+        else if(std::abs(adaptiveRate.activity-adaptiveActivityAt44100)>.015f){std::cerr<<"Adaptive response changed with sample rate: "<<rate<<" Hz\\n";return 16;}
+    }
     comp.filterSidechain(.75f,sr,120.0f);comp.reset();if(comp.envelope!=0||comp.slowEnvelope!=0||comp.rmsEnvelope!=0||comp.sidechainInputState!=0||comp.sidechainOutputState!=0||comp.activity!=0){std::cerr<<"Compressor reset failed\n";return 4;}
     const float invalid=std::numeric_limits<float>::quiet_NaN(),infinite=std::numeric_limits<float>::infinity();
     for(force::Circuit circuit:circuits){

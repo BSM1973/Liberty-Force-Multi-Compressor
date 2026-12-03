@@ -99,6 +99,26 @@ int main() {
         return fail("Custom parameter state did not survive a host state round-trip");
 
     constexpr double rates[] = {44100.0, 48000.0, 96000.0, 192000.0};
+    for (int oversampling = 0; oversampling < 3; ++oversampling) {
+        for (double rate : rates) {
+            ForceMultiCompressorAudioProcessor oversampledProcessor;
+            if (!setParameter(oversampledProcessor, "oversampling", static_cast<float>(oversampling)))
+                return fail("Oversampling control is missing from host parameters");
+            oversampledProcessor.prepareToPlay(rate, 512);
+            juce::AudioBuffer<float> oversampledBuffer(2, 512);
+            for (int channel = 0; channel < 2; ++channel)
+                for (int sample = 0; sample < 512; ++sample)
+                    oversampledBuffer.setSample(channel, sample, 0.3f * std::sin(2.0 * 3.141592653589793 * 997.0 * sample / rate));
+            juce::MidiBuffer oversampledMidi;
+            oversampledProcessor.processBlock(oversampledBuffer, oversampledMidi);
+            for (int channel = 0; channel < 2; ++channel)
+                for (int sample = 0; sample < 512; ++sample)
+                    if (!std::isfinite(oversampledBuffer.getSample(channel, sample)))
+                        return fail("Oversampling emitted a non-finite output sample");
+        }
+    }
+
+    constexpr double rates[] = {44100.0, 48000.0, 96000.0, 192000.0};
     for (double rate : rates) {
         ForceMultiCompressorAudioProcessor audioProcessor;
         audioProcessor.prepareToPlay(rate, 512);

@@ -3,6 +3,7 @@
 #include "Dynamics.h"
 #include <array>
 #include <cstdint>
+#include <juce_dsp/juce_dsp.h>
 
 class ForceMultiCompressorAudioProcessor final : public juce::AudioProcessor, private juce::AudioProcessorParameter::Listener {
 public:
@@ -77,7 +78,11 @@ private:
     std::array<BandParameterPointers,5> bandParameterPointers{};
     std::array<BandSmoothers,5> bandSmoothers;
     juce::SmoothedValue<float> inputGain,outputGain,wet,stereoLinkSmoother,masterBypassSmoother;
+    juce::dsp::Oversampling<float> oversampler2x{2,1,juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR,true,true};
+    juce::dsp::Oversampling<float> oversampler4x{2,2,juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR,true,true};
+    double hostSampleRate=48000.0;
     double sampleRate=48000.0;
+    int activeOversamplingChoice=0;
     std::atomic<int> currentProgram{0};
     std::atomic<bool> factoryPresetSelected{false};
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ForceMultiCompressorAudioProcessor)

@@ -13,6 +13,13 @@ inline float safeAudioOutput(double value) noexcept {
     const double limit=static_cast<double>(std::numeric_limits<float>::max());
     return static_cast<float>(std::clamp(value,-limit,limit));
 }
+inline std::array<float,2> safeGainAndEncode(float left,float right,float gain,bool midSide) noexcept {
+    const double safeGain=std::isfinite(gain)?static_cast<double>(gain):1.0;
+    const double l=static_cast<double>(finiteSample(left))*safeGain;
+    const double r=static_cast<double>(finiteSample(right))*safeGain;
+    if(midSide)return {safeAudioOutput((l+r)*0.7071067811865476),safeAudioOutput((l-r)*0.7071067811865476)};
+    return {safeAudioOutput(l),safeAudioOutput(r)};
+}
 inline float mixAudioOutput(float dry,double wet,float amount,float gain,float bypass) noexcept {
     const double safeDry=std::isfinite(dry)?static_cast<double>(dry):0.0;
     const double safeWet=std::isfinite(wet)?wet:0.0;

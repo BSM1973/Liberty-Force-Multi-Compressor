@@ -55,8 +55,8 @@ void ForceMultiCompressorAudioProcessor::processBlock(juce::AudioBuffer<float>& 
     for(int n=0;n<samples;++n){
         float dry[2]={force::finiteSample(channelData[0][n]),channels>1?force::finiteSample(channelData[1][n]):0.0f};inPeak=std::max(inPeak,std::max(std::abs(dry[0]),std::abs(dry[1])));
         const float inputLevel=inputGain.getNextValue();
-        float x[2]={dry[0]*inputLevel,dry[1]*inputLevel};
-        if(midSide&&channels>1){const float l=x[0],r=x[1];x[0]=(l+r)*.70710678f;x[1]=(l-r)*.70710678f;}
+        const auto gainedInput=force::safeGainAndEncode(dry[0],dry[1],inputLevel,midSide&&channels>1);
+        float x[2]={gainedInput[0],gainedInput[1]};
         float bands[5][2]{};
         for(int ch=0;ch<channels;++ch){float remainder=x[ch];for(int s=0;s<splitCount;++s){float low=0,high=0;crossovers[s][ch].process(remainder,low,high);bands[s][ch]=low;remainder=high;}bands[bandCount-1][ch]=remainder;}
         double summed[2]{};

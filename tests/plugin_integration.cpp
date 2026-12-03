@@ -212,6 +212,8 @@ int main() {
     }
 
     ForceMultiCompressorAudioProcessor switchingProcessor;
+    if(!setParameter(switchingProcessor,"bypass",1.0f))
+        return fail("Bypass control missing from oversampling transition test");
     switchingProcessor.prepareToPlay(48000.0, 256);
     const int fixedReportedLatency=switchingProcessor.getLatencySamples();
     if(fixedReportedLatency<=0)
@@ -219,19 +221,32 @@ int main() {
     juce::AudioBuffer<float> switchingBuffer(2, 256);
     juce::MidiBuffer switchingMidi;
     constexpr int oversamplingSequence[] = {1, 2, 0, 2, 1, 0};
+    int transitionBlock=0;
     for (int mode : oversamplingSequence) {
         if (!setParameter(switchingProcessor, "oversampling", static_cast<float>(mode)))
             return fail("Oversampling mode could not be changed while processing");
         for (int channel = 0; channel < 2; ++channel)
-            for (int sample = 0; sample < switchingBuffer.getNumSamples(); ++sample)
-                switchingBuffer.setSample(channel, sample, 0.25f * std::sin(0.031f * static_cast<float>(sample + channel)));
+            for (int sample = 0; sample < switchingBuffer.getNumSamples(); ++sample) {
+                const int sourceIndex=transitionBlock*switchingBuffer.getNumSamples()+sample;
+                switchingBuffer.setSample(channel, sample, 0.25f * std::sin(0.031f * static_cast<float>(sourceIndex+channel)));
+            }
         switchingProcessor.processBlock(switchingBuffer, switchingMidi);
         if (switchingProcessor.getLatencySamples() != fixedReportedLatency)
             return fail("Host-reported latency changed while switching oversampling modes");
+        const float tolerance=mode==0?1.0e-7f:5.0e-3f;
         for (int channel = 0; channel < 2; ++channel)
-            for (int sample = 0; sample < switchingBuffer.getNumSamples(); ++sample)
-                if (!std::isfinite(switchingBuffer.getSample(channel, sample)))
+            for (int sample = 0; sample < switchingBuffer.getNumSamples(); ++sample) {
+                const float output=switchingBuffer.getSample(channel,sample);
+                if (!std::isfinite(output))
                     return fail("Switching oversampling mode emitted a non-finite sample");
+                if(sample>=128){
+                    const int sourceIndex=transitionBlock*switchingBuffer.getNumSamples()+sample-fixedReportedLatency;
+                    const float expected=sourceIndex>=0?0.25f*std::sin(0.031f*static_cast<float>(sourceIndex+channel)):0.0f;
+                    if(std::abs(output-expected)>tolerance)
+                        return fail("Oversampling transition misaligned the latency-compensated bypass signal");
+                }
+            }
+        ++transitionBlock;
     }
 
     constexpr double rates[] = {44100.0, 48000.0, 96000.0, 192000.0};

@@ -3,6 +3,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    # Hourly builds in UTC through 08:00 Paris on 2026-12-04.
+    - cron: '0 12-23 3 12 *'
+    - cron: '0 0-7 4 12 *'
 permissions:
   contents: read
 jobs:

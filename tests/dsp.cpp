@@ -232,6 +232,26 @@ int main(){
         if(rate==44100.0)adaptiveActivityAt44100=adaptiveRate.activity;
         else if(std::abs(adaptiveRate.activity-adaptiveActivityAt44100)>.015f){std::cerr<<"Adaptive response changed with sample rate: "<<rate<<" Hz\\n";return 16;}
     }
+    constexpr double modelRates[]={44100.0,48000.0,88200.0,96000.0,192000.0};
+    std::array<std::array<float,3>,6> referenceModelLevels{};
+    bool haveModelReference=false;
+    for(double rate:modelRates){
+        for(size_t model=0;model<std::size(circuits);++model){
+            force::Compressor rateModel;
+            std::array<float,3> levels{};
+            const int sampleTimes[]={static_cast<int>(rate*.24),static_cast<int>(rate*.26),static_cast<int>(rate*.40)};
+            const int total=static_cast<int>(rate*.5);
+            for(int n=0;n<total;++n){
+                const double seconds=static_cast<double>(n)/rate;
+                const float detector=seconds<.20?.15f:seconds<.25?.95f:.08f;
+                rateModel.process(0.0f,detector,static_cast<float>(rate),-18.0f,4.0f,8.0f,120.0f,6.0f,0.0f,1.0f,circuits[model]);
+                for(size_t point=0;point<levels.size();++point)if(n==sampleTimes[point])levels[point]=rateModel.gainReductionDb;
+            }
+            if(!haveModelReference)referenceModelLevels[model]=levels;
+            else for(size_t point=0;point<levels.size();++point)if(std::abs(levels[point]-referenceModelLevels[model][point])>.25f){std::cerr<<"Compression model "<<model<<" changed by more than 0.25 dB at "<<rate<<" Hz / sample "<<point<<"\\n";return 25;}
+        }
+        haveModelReference=true;
+    }
     comp.filterSidechain(.75f,sr,120.0f);comp.reset();if(comp.envelope!=0||comp.slowEnvelope!=0||comp.rmsEnvelope!=0||comp.sidechainInputState!=0||comp.sidechainOutputState!=0||comp.activity!=0){std::cerr<<"Compressor reset failed\n";return 4;}
     const float invalid=std::numeric_limits<float>::quiet_NaN(),infinite=std::numeric_limits<float>::infinity();
     for(force::Circuit circuit:circuits){

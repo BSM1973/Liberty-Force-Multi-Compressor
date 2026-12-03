@@ -95,7 +95,7 @@ private:
     std::vector<juce::File> userPresetFiles;
     juce::StringArray favoriteKeys;
     std::array<juce::TextButton,3> headerButtons;
-    juce::TextButton previousButton{"‹"},nextButton{"›"},saveButton{"SAVE +"},favoriteButton{"☆"},bypassButton{"BYPASS"};
+    juce::TextButton previousButton{"<"},nextButton{">"},saveButton{"SAVE +"},favoriteButton{"FAV"},bypassButton{"BYPASS"};
     std::unique_ptr<ButtonAttachment> bypassAttachment;
     std::array<juce::Label,5> bandTitles;
     std::array<juce::Label,5> bandAlgorithms;
@@ -106,7 +106,7 @@ private:
     std::array<std::unique_ptr<SliderAttachment>,5> sidechainAttachments;
     std::array<std::unique_ptr<ButtonAttachment>,5> sidechainButtonAttachments;
     std::array<juce::Label,5> sidechainUnits;
-    juce::TextButton addBandButton{"+"},removeBandButton{"−"};
+    juce::TextButton addBandButton{"+"},removeBandButton{"-"};
     juce::Label circuitLabel,bandsLabel,slopeLabel;
     juce::Label presetCaption;
     bool favorite=false;

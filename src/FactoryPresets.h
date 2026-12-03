@@ -20,7 +20,7 @@ inline std::array<juce::String,100> factoryPresetNames(){
     constexpr const char* sources[]={"Vocal","Drum Bus","Kick & Bass","Bass Guitar","Electric Guitar","Acoustic","Piano & Keys","Mix Bus","Mastering","Broadcast"};
     constexpr const char* flavors[]={"Clean","Gentle","Punch","Warm","Bright","Dense","Wide","Transparent","Vintage","Adaptive"};
     for(int i=0;i<100;++i)
-        result[static_cast<size_t>(i)]=juce::String(sources[i/10])+" — "+flavors[i%10];
+        result[static_cast<size_t>(i)]=juce::String(sources[i/10])+" - "+flavors[i%10];
     return result;
 }
 inline FactoryPresetSettings factoryPresetSettings(int index){

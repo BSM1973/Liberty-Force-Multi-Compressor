@@ -153,7 +153,9 @@ struct Compressor {
         gainReductionDb=std::max(0.0f,-reduction);
         const float gainDb=std::min(0.0f,reduction)+makeupDb;
         const float gain=std::pow(10.0f,gainDb/20.0f);
-        return input*(1.0f-mix+mix*gain);
+        const double output=static_cast<double>(input)*static_cast<double>(1.0f-mix+mix*gain);
+        const double safeOutput=std::clamp(output,-static_cast<double>(std::numeric_limits<float>::max()),static_cast<double>(std::numeric_limits<float>::max()));
+        return static_cast<float>(safeOutput);
     }
     void reset() noexcept { envelope=slowEnvelope=rmsEnvelope=sidechainInputState=sidechainOutputState=activity=gainReductionDb=0; }
 };

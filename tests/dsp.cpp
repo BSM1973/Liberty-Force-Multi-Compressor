@@ -99,6 +99,12 @@ int main(){
     }
     if(lowFilteredEnergy/lowInputEnergy>.2||highFilteredEnergy/highInputEnergy<.9){std::cerr<<"Sidechain high-pass frequency response failed\\n";return 12;}
     sidechainLow.reset();if(sidechainLow.sidechainInputState!=0||sidechainLow.sidechainOutputState!=0){std::cerr<<"Sidechain filter reset failed\\n";return 12;}
+    force::Compressor extremeCompressor;
+    const float maxFloat=std::numeric_limits<float>::max();
+    const float extremeOutput=extremeCompressor.process(maxFloat,0.0f,48000.0f,-18.0f,1.0f,10.0f,120.0f,0.0f,24.0f,1.0f,force::Circuit::clean);
+    if(!std::isfinite(extremeOutput)||extremeOutput!=maxFloat){std::cerr<<"Makeup gain overflow was not safely bounded\\n";return 15;}
+    const float negativeExtremeOutput=extremeCompressor.process(-maxFloat,0.0f,48000.0f,-18.0f,1.0f,10.0f,120.0f,0.0f,24.0f,1.0f,force::Circuit::clean);
+    if(!std::isfinite(negativeExtremeOutput)||negativeExtremeOutput!=-maxFloat){std::cerr<<"Negative makeup gain overflow was not safely bounded\\n";return 15;}
     force::Compressor comp;double before=0,after=0;
     for(int n=0;n<sr/2;++n){float x=.8f*std::sin(2.0*3.141592653589793*100.0*n/sr);float y=comp.process(x,x,sr,-18,4,5,80,6,0,1,force::Circuit::clean);if(n>sr/10){before+=x*x;after+=y*y;}}
     if(!(after<before)){std::cerr<<"Compressor did not reduce a signal above threshold\n";return 2;}

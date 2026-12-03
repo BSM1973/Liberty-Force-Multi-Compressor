@@ -1,9 +1,34 @@
 #include "Dynamics.h"
+#include "FactoryPresets.h"
 #include <cmath>
 #include <iostream>
 #include <limits>
+#include <set>
+#include <string>
 
 int main(){
+    const auto factoryNames=force::factoryPresetNames();
+    std::set<std::string> uniqueFactoryNames;
+    for(const auto& name:factoryNames){
+        const auto text=name.toStdString();
+        if(text.empty()||text.find(" — ")==std::string::npos||!uniqueFactoryNames.insert(text).second){std::cerr<<"Factory preset names are missing or duplicated\\n";return 20;}
+    }
+    if(factoryNames.size()!=100||uniqueFactoryNames.size()!=100){std::cerr<<"Factory preset bank does not contain 100 unique programs\\n";return 20;}
+    std::set<std::array<double,64>> uniquePresetSettings;
+    for(int index=0;index<100;++index){
+        const auto preset=force::factoryPresetSettings(index);
+        std::array<double,64> signature{};
+        size_t cursor=0;
+        signature[cursor++]=preset.bandsChoice;signature[cursor++]=preset.slopeChoice;
+        for(float crossover:preset.crossovers){signature[cursor++]=crossover;if(!std::isfinite(crossover)||crossover<20.0f||crossover>20000.0f){std::cerr<<"Factory crossover is outside its valid range\\n";return 21;}}
+        signature[cursor++]=preset.stereoLink;signature[cursor++]=preset.wet;
+        for(const auto& band:preset.bands){
+            for(float value:{band.threshold,band.ratio,band.attack,band.release,band.knee,band.makeup,band.mix,static_cast<float>(band.circuit),band.sidechainEnabled?1.0f:0.0f,band.sidechainHz})signature[cursor++]=value;
+            if(band.threshold<-60.0f||band.threshold>0.0f||band.ratio<1.0f||band.ratio>20.0f||band.attack<.1f||band.attack>200.0f||band.release<5.0f||band.release>1000.0f||band.knee<0.0f||band.knee>24.0f||band.makeup<-24.0f||band.makeup>24.0f||band.mix<0.0f||band.mix>100.0f||band.circuit<0||band.circuit>5||band.sidechainHz<20.0f||band.sidechainHz>1000.0f){std::cerr<<"Factory preset parameter is outside its valid range\\n";return 21;}
+        }
+        if(!uniquePresetSettings.insert(signature).second){std::cerr<<"Two factory presets load identical settings at index "<<index<<"\\n";return 21;}
+    }
+    if(uniquePresetSettings.size()!=100){std::cerr<<"Factory preset bank does not contain 100 unique parameter sets\\n";return 21;}
     constexpr double sr=48000.0;
     for(int order=1;order<=4;++order){
         force::ComplementarySplit split;split.set(1000.0,sr,order);

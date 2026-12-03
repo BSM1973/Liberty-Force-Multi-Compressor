@@ -56,6 +56,31 @@ int main(){
         if(!std::isfinite(low)||!std::isfinite(high)||std::abs((low+high)-input)>1.0e-6f){std::cerr<<"Smoothed crossover failed to reconstruct audio\\n";return 18;}
     }
     if(movingCrossover.low[0].rampRemaining!=0){std::cerr<<"Crossover coefficient ramp did not complete\\n";return 18;}
+    constexpr double crossoverAutomationRates[]={44100.0,48000.0,96000.0,192000.0};
+    unsigned int crossoverAutomationState=0xC20550A7u;
+    for(double rate:crossoverAutomationRates){
+        for(int order=1;order<=4;++order){
+            force::ComplementarySplit automated;
+            automated.set(250.0,rate,order);
+            for(int n=0;n<8192;++n){
+                if((n&127)==0){
+                    crossoverAutomationState=crossoverAutomationState*1664525u+1013904223u;
+                    const double fraction=static_cast<double>(crossoverAutomationState>>8)*(1.0/16777215.0);
+                    const double cutoff=20.0*std::pow(1000.0,fraction);
+                    automated.set(cutoff,rate,order);
+                }
+                crossoverAutomationState=crossoverAutomationState*1664525u+1013904223u;
+                const float noise=(static_cast<float>(crossoverAutomationState>>8)*(1.0f/16777215.0f)-.5f)*.2f;
+                const float input=noise+.3f*std::sin(2.0*3.141592653589793*997.0*n/rate);
+                float low=0.0f,high=0.0f;automated.process(input,low,high);
+                if(!std::isfinite(low)||!std::isfinite(high)||std::abs((low+high)-input)>1.0e-6f){std::cerr<<"Automated crossover failed reconstruction at "<<rate<<" Hz, order "<<order<<"\\n";return 19;}
+                for(int section=0;section<order;++section){
+                    const auto& filter=automated.low[static_cast<size_t>(section)];
+                    if(!std::isfinite(filter.z1)||!std::isfinite(filter.z2)||std::abs(filter.z1)>1.0e4||std::abs(filter.z2)>1.0e4||filter.a2<=-1.0||filter.a2>=1.0||1.0+filter.a1+filter.a2<=0.0||1.0-filter.a1+filter.a2<=0.0){std::cerr<<"Automated crossover filter became unstable at "<<rate<<" Hz, order "<<order<<"\\n";return 19;}
+                }
+            }
+        }
+    }
     for(int splitCount=2;splitCount<=4;++splitCount){
         const auto ordered=force::constrainCrossovers({8000.0f,100.0f,5000.0f,1000.0f},splitCount);
         const auto extreme=force::constrainCrossovers({20000.0f,20000.0f,20000.0f,20000.0f},splitCount);

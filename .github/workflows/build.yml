@@ -46,7 +46,7 @@ jobs:
           if (!(Test-Path "$root/VST3/Force Multi Compressor.vst3")) { throw "VST3 bundle missing" }
           New-Item -ItemType Directory -Force dist | Out-Null
           Compress-Archive -Path "$root/VST3/Force Multi Compressor.vst3" -DestinationPath "dist/Force-Multi-Compressor-VST3-Windows-x64.zip"
-      - name: Validate macOS AU and VST3 with pluginval
+      - name: Validate macOS VST3 with pluginval
         if: runner.os == 'macOS'
         shell: bash
         run: |
@@ -56,8 +56,18 @@ jobs:
           tool="pluginval-bin/pluginval.app/Contents/MacOS/pluginval"
           chmod +x "$tool"
           mkdir -p reports
-          "$tool" validate --strictness-level 5 --skip-gui-tests --junit-xml reports/pluginval-macos-au.xml "build/ForceMultiCompressor_artefacts/Release/AU/Force Multi Compressor.component"
           "$tool" validate --strictness-level 5 --skip-gui-tests --junit-xml reports/pluginval-macos-vst3.xml "build/ForceMultiCompressor_artefacts/Release/VST3/Force Multi Compressor.vst3"
+      - name: Validate macOS AU with auval
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          component="build/ForceMultiCompressor_artefacts/Release/AU/Force Multi Compressor.component"
+          destination="$HOME/Library/Audio/Plug-Ins/Components/Force Multi Compressor.component"
+          mkdir -p "$(dirname "$destination")" reports
+          ditto "$component" "$destination"
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
+          auval -v aufx FmCp Lbms | tee reports/auval-macos-au.txt
       - name: Validate Windows VST3 with pluginval
         if: runner.os == 'Windows'
         shell: pwsh
@@ -75,4 +85,5 @@ jobs:
             dist/*.zip
             build/Testing/Temporary/LastTest.log
             reports/*.xml
+            reports/*.txt
           if-no-files-found: warn

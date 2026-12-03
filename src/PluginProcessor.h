@@ -76,6 +76,18 @@ private:
         }
     };
     std::array<BandParameterPointers,5> bandParameterPointers{};
+    struct MasterParameterPointers {
+        std::atomic<float>* input=nullptr;
+        std::atomic<float>* output=nullptr;
+        std::atomic<float>* wet=nullptr;
+        std::atomic<float>* stereoLink=nullptr;
+        std::atomic<float>* channelMode=nullptr;
+        std::atomic<float>* oversampling=nullptr;
+        std::atomic<float>* bands=nullptr;
+        std::atomic<float>* slope=nullptr;
+        std::atomic<float>* bypass=nullptr;
+        std::array<std::atomic<float>*,4> crossovers{};
+    } masterParameterPointers{};
     std::array<BandSmoothers,5> bandSmoothers;
     juce::SmoothedValue<float> inputGain,outputGain,wet,stereoLinkSmoother,masterBypassSmoother;
     juce::dsp::Oversampling<float> oversampler2x{2,1,juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR,true,true};

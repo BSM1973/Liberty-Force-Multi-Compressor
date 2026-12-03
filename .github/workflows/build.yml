@@ -46,6 +46,23 @@ jobs:
           if (!(Test-Path "$root/VST3/Force Multi Compressor.vst3")) { throw "VST3 bundle missing" }
           New-Item -ItemType Directory -Force dist | Out-Null
           Compress-Archive -Path "$root/VST3/Force Multi Compressor.vst3" -DestinationPath "dist/Force-Multi-Compressor-VST3-Windows-x64.zip"
+      - name: Validate macOS AU and VST3 with pluginval
+        if: runner.os == 'macOS'
+        uses: Tracktion/pluginval/validate@v2
+        with:
+          plugins: |
+            build/ForceMultiCompressor_artefacts/Release/AU/Force Multi Compressor.component
+            build/ForceMultiCompressor_artefacts/Release/VST3/Force Multi Compressor.vst3
+          strictness-level: 5
+          args: --skip-gui-tests
+      - name: Validate Windows VST3 with pluginval
+        if: runner.os == 'Windows'
+        uses: Tracktion/pluginval/validate@v2
+        with:
+          plugins: |
+            build/ForceMultiCompressor_artefacts/Release/VST3/Force Multi Compressor.vst3
+          strictness-level: 5
+          args: --skip-gui-tests
       - uses: actions/upload-artifact@v4
         if: always()
         with:

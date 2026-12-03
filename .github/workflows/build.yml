@@ -48,21 +48,25 @@ jobs:
           Compress-Archive -Path "$root/VST3/Force Multi Compressor.vst3" -DestinationPath "dist/Force-Multi-Compressor-VST3-Windows-x64.zip"
       - name: Validate macOS AU and VST3 with pluginval
         if: runner.os == 'macOS'
-        uses: Tracktion/pluginval/validate@v2
-        with:
-          plugins: |
-            build/ForceMultiCompressor_artefacts/Release/AU/Force Multi Compressor.component
-            build/ForceMultiCompressor_artefacts/Release/VST3/Force Multi Compressor.vst3
-          strictness-level: 5
-          args: --skip-gui-tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -L "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_macOS.zip" -o pluginval.zip
+          unzip -q pluginval.zip -d pluginval-bin
+          tool="pluginval-bin/pluginval.app/Contents/MacOS/pluginval"
+          chmod +x "$tool"
+          mkdir -p reports
+          "$tool" validate --strictness-level 5 --skip-gui-tests --junit-xml reports/pluginval-macos-au.xml "build/ForceMultiCompressor_artefacts/Release/AU/Force Multi Compressor.component"
+          "$tool" validate --strictness-level 5 --skip-gui-tests --junit-xml reports/pluginval-macos-vst3.xml "build/ForceMultiCompressor_artefacts/Release/VST3/Force Multi Compressor.vst3"
       - name: Validate Windows VST3 with pluginval
         if: runner.os == 'Windows'
-        uses: Tracktion/pluginval/validate@v2
-        with:
-          plugins: |
-            build/ForceMultiCompressor_artefacts/Release/VST3/Force Multi Compressor.vst3
-          strictness-level: 5
-          args: --skip-gui-tests
+        shell: pwsh
+        run: |
+          Invoke-WebRequest "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip" -OutFile pluginval.zip
+          Expand-Archive pluginval.zip -DestinationPath pluginval-bin
+          New-Item -ItemType Directory -Force reports | Out-Null
+          & ".\\pluginval-bin\\pluginval.exe" validate --strictness-level 5 --skip-gui-tests --junit-xml reports/pluginval-windows-vst3.xml "build/ForceMultiCompressor_artefacts/Release/VST3/Force Multi Compressor.vst3"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -70,4 +74,5 @@ jobs:
           path: |
             dist/*.zip
             build/Testing/Temporary/LastTest.log
+            reports/*.xml
           if-no-files-found: warn

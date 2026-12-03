@@ -81,12 +81,29 @@ jobs:
           New-Item -ItemType Directory -Force reports | Out-Null
           & ".\\pluginval-bin\\pluginval.exe" validate --strictness-level 5 --skip-gui-tests --junit-xml reports/pluginval-windows-vst3.xml "build/ForceMultiCompressor_artefacts/Release/VST3/Force Multi Compressor.vst3"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Upload macOS VST3 bundle
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Force-Multi-Compressor-VST3-macOS-ARM64
+          path: build/ForceMultiCompressor_artefacts/Release/VST3/Force Multi Compressor.vst3
+      - name: Upload macOS AU component
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Force-Multi-Compressor-AU-macOS-ARM64
+          path: build/ForceMultiCompressor_artefacts/Release/AU/Force Multi Compressor.component
+      - name: Upload Windows VST3 bundle
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Force-Multi-Compressor-VST3-Windows-x64
+          path: build/ForceMultiCompressor_artefacts/Release/VST3/Force Multi Compressor.vst3
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Force-Multi-Compressor-${{ matrix.label }}
+          name: Force-Multi-Compressor-${{ matrix.label }}-reports
           path: |
-            dist/*.zip
             build/Testing/Temporary/LastTest.log
             reports/*.xml
             reports/*.txt

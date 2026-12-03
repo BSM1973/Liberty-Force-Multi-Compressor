@@ -99,12 +99,20 @@ int main() {
         return fail("Custom parameter state did not survive a host state round-trip");
 
     constexpr double oversamplingRates[] = {44100.0, 48000.0, 96000.0, 192000.0};
+    int oversamplingLatencyReference=0;
     for (int oversampling = 0; oversampling < 3; ++oversampling) {
         for (double rate : oversamplingRates) {
             ForceMultiCompressorAudioProcessor oversampledProcessor;
             if (!setParameter(oversampledProcessor, "oversampling", static_cast<float>(oversampling)))
                 return fail("Oversampling control is missing from host parameters");
             oversampledProcessor.prepareToPlay(rate, 512);
+            const int reportedLatency=oversampledProcessor.getLatencySamples();
+            if(reportedLatency<=0)
+                return fail("Fixed oversampling latency was not reported");
+            if(oversamplingLatencyReference==0)
+                oversamplingLatencyReference=reportedLatency;
+            else if(reportedLatency!=oversamplingLatencyReference)
+                return fail("Host-reported latency changed across oversampling modes or sample rates");
             juce::AudioBuffer<float> oversampledBuffer(2, 512);
             for (int channel = 0; channel < 2; ++channel)
                 for (int sample = 0; sample < 512; ++sample)

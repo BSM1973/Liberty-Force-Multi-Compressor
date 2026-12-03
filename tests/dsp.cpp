@@ -91,14 +91,32 @@ int main(){
         hostileSplit.process(.25f,low,high);
         if(!std::isfinite(low)||!std::isfinite(high)||std::abs((low+high)-.25f)>1.0e-6f){std::cerr<<"Crossover filter failed to recover after invalid input\\n";return 9;}
     }
-    force::Compressor sidechainLow,sidechainHigh;double lowInputEnergy=0,lowFilteredEnergy=0,highInputEnergy=0,highFilteredEnergy=0;
-    for(int n=0;n<sr*2;++n){
-        const float low=std::sin(2.0*3.141592653589793*40.0*n/sr),high=std::sin(2.0*3.141592653589793*1000.0*n/sr);
-        const float filteredLow=sidechainLow.filterSidechain(low,sr,120.0f),filteredHigh=sidechainHigh.filterSidechain(high,sr,120.0f);
-        if(n>sr){lowInputEnergy+=low*low;lowFilteredEnergy+=filteredLow*filteredLow;highInputEnergy+=high*high;highFilteredEnergy+=filteredHigh*filteredHigh;}
+    constexpr double sidechainRates[]={44100.0,48000.0,88200.0,96000.0,192000.0};
+    constexpr double sidechainCutoffs[]={40.0,120.0,1000.0};
+    for(double rate:sidechainRates){
+        for(double cutoff:sidechainCutoffs){
+            auto measuredGain=[&](double frequency){
+                force::Compressor filter;
+                double inputEnergy=0.0,outputEnergy=0.0;
+                const int total=static_cast<int>(rate*.2),measureFrom=static_cast<int>(rate*.1);
+                for(int n=0;n<total;++n){
+                    const float input=std::sin(2.0*3.141592653589793*frequency*n/rate);
+                    const float output=filter.filterSidechain(input,static_cast<float>(rate),static_cast<float>(cutoff));
+                    if(n>=measureFrom){inputEnergy+=input*input;outputEnergy+=output*output;}
+                }
+                return std::sqrt(outputEnergy/inputEnergy);
+            };
+            const double belowCutoff=measuredGain(cutoff*.25);
+            const double corner=measuredGain(cutoff);
+            const double aboveCutoff=measuredGain(cutoff*4.0);
+            if(!std::isfinite(belowCutoff)||belowCutoff>.36||std::abs(corner-.7071067811865476)>.025||aboveCutoff<.90){
+                std::cerr<<"Sidechain high-pass response failed at "<<rate<<" Hz / "<<cutoff<<" Hz: "<<belowCutoff<<", "<<corner<<", "<<aboveCutoff<<"\\n";return 12;
+            }
+        }
     }
-    if(lowFilteredEnergy/lowInputEnergy>.2||highFilteredEnergy/highInputEnergy<.9){std::cerr<<"Sidechain high-pass frequency response failed\\n";return 12;}
-    sidechainLow.reset();if(sidechainLow.sidechainInputState!=0||sidechainLow.sidechainOutputState!=0){std::cerr<<"Sidechain filter reset failed\\n";return 12;}
+    force::Compressor sidechainBypass;
+    for(int n=0;n<256;++n){const float input=.75f*std::sin(2.0*3.141592653589793*1000.0*n/sr);if(sidechainBypass.filterSidechain(input,sr,0.0f)!=input){std::cerr<<"Disabled sidechain filter changed the detector signal\\n";return 12;}}
+    sidechainBypass.filterSidechain(.5f,sr,120.0f);sidechainBypass.reset();if(sidechainBypass.sidechainInputState!=0||sidechainBypass.sidechainOutputState!=0){std::cerr<<"Sidechain filter reset failed\\n";return 12;}
     force::Compressor extremeCompressor;
     const float maxFloat=std::numeric_limits<float>::max();
     const float extremeOutput=extremeCompressor.process(maxFloat,0.0f,48000.0f,-18.0f,1.0f,10.0f,120.0f,0.0f,24.0f,1.0f,force::Circuit::clean);

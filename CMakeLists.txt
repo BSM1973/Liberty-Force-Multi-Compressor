@@ -47,3 +47,11 @@ add_executable(force_dsp_tests tests/dsp.cpp src/Dynamics.h)
 target_include_directories(force_dsp_tests PRIVATE src)
 target_link_libraries(force_dsp_tests PRIVATE juce::juce_core)
 add_test(NAME force_dsp_tests COMMAND force_dsp_tests)
+
+add_executable(force_plugin_integration_tests tests/plugin_integration.cpp)
+target_include_directories(force_plugin_integration_tests PRIVATE src)
+target_link_libraries(force_plugin_integration_tests PRIVATE
+  ForceMultiCompressor
+  juce::juce_audio_utils
+  juce::juce_recommended_config_flags)
+add_test(NAME force_plugin_integration_tests COMMAND force_plugin_integration_tests)

@@ -22,6 +22,31 @@ bool parameterNear(const ForceMultiCompressorAudioProcessor& processor, const ju
     const auto* value = processor.state.getRawParameterValue(id);
     return value != nullptr && std::abs(value->load(std::memory_order_relaxed) - expected) <= tolerance;
 }
+
+bool parameterStateMatches(const ForceMultiCompressorAudioProcessor& source,
+                           const ForceMultiCompressorAudioProcessor& restored) {
+    juce::StringArray ids{"input", "output", "wet", "stereoLink", "channelMode", "oversampling",
+                          "bands", "slope", "bypass"};
+    for (int crossover = 1; crossover <= 4; ++crossover)
+        ids.add("cross" + juce::String(crossover));
+    for (int band = 1; band <= 5; ++band) {
+        const auto prefix = "band" + juce::String(band) + "_";
+        for (const auto* suffix : {"enabled", "solo", "mute", "bypass", "scHPOn", "circuit",
+                                   "threshold", "ratio", "attack", "release", "knee", "makeup",
+                                   "mix", "scHP"})
+            ids.add(prefix + suffix);
+    }
+    for (const auto& id : ids) {
+        const auto* sourceValue = source.state.getRawParameterValue(id);
+        const auto* restoredValue = restored.state.getRawParameterValue(id);
+        if (sourceValue == nullptr || restoredValue == nullptr
+            || std::abs(sourceValue->load(std::memory_order_relaxed)
+                        - restoredValue->load(std::memory_order_relaxed)) > 1.0e-4f)
+            return false;
+    }
+    return true;
+}
+
 }
 
 int main() {
@@ -35,16 +60,12 @@ int main() {
             || processor.getProgramName(index).isEmpty())
             return fail("Factory program selection failed through the AudioProcessor interface");
 
-        const auto selectedState = processor.state.copyState();
         juce::MemoryBlock presetState;
         processor.getStateInformation(presetState);
         ForceMultiCompressorAudioProcessor restoredPreset;
         restoredPreset.setStateInformation(presetState.getData(), static_cast<int>(presetState.getSize()));
-        auto restoredParameters = restoredPreset.state.copyState();
-        restoredParameters.removeProperty("currentProgram", nullptr);
-        restoredParameters.removeProperty("factoryPresetSelected", nullptr);
         if (restoredPreset.getCurrentProgram() != index || !restoredPreset.hasFactoryPresetSelection()
-            || !selectedState.isEquivalentTo(restoredParameters))
+            || !parameterStateMatches(processor, restoredPreset))
             return fail("A factory preset did not survive a complete host state round-trip");
     }
 

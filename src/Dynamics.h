@@ -11,19 +11,34 @@ inline float finiteSample(float sample) noexcept { return finiteValue(sample,0.0
 
 struct Biquad {
     double b0=1, b1=0, b2=0, a1=0, a2=0;
+    double targetB0=1, targetB1=0, targetB2=0, targetA1=0, targetA2=0;
+    double stepB0=0, stepB1=0, stepB2=0, stepA1=0, stepA2=0;
     double z1=0, z2=0;
-    void set(double frequency, double sampleRate, bool highPass, double q=0.7071067811865476) noexcept {
+    int rampRemaining=0;
+    bool initialized=false;
+    void set(double frequency,double sampleRate,bool highPass,double q=0.7071067811865476) noexcept {
         const double safeRate=std::isfinite(sampleRate)&&sampleRate>=1000.0?std::min(sampleRate,768000.0):48000.0;
         const double safeFrequency=std::isfinite(frequency)?frequency:1000.0;
-        const double f=std::clamp(safeFrequency, 10.0, safeRate*0.45);
-        sampleRate=safeRate;
-        const double w=2.0*3.14159265358979323846*f/sampleRate;
+        const double f=std::clamp(safeFrequency,10.0,safeRate*.45);
+        const double w=2.0*3.14159265358979323846*f/safeRate;
         const double safeQ=std::clamp(std::isfinite(q)?q:0.7071067811865476,0.1,20.0);
-        const double c=std::cos(w), s=std::sin(w), alpha=s/(2.0*safeQ);
+        const double c=std::cos(w),s=std::sin(w),alpha=s/(2.0*safeQ);
         const double a0=1.0+alpha;
-        if(highPass){b0=(1+c)*0.5/a0;b1=-(1+c)/a0;b2=b0;}
-        else {b0=(1-c)*0.5/a0;b1=(1-c)/a0;b2=b0;}
-        a1=(-2*c)/a0;a2=(1-alpha)/a0;
+        double nextB0=0,nextB1=0,nextB2=0;
+        if(highPass){nextB0=(1+c)*0.5/a0;nextB1=-(1+c)/a0;nextB2=nextB0;}
+        else {nextB0=(1-c)*0.5/a0;nextB1=(1-c)/a0;nextB2=nextB0;}
+        const double nextA1=(-2*c)/a0,nextA2=(1-alpha)/a0;
+        if(!initialized){
+            b0=targetB0=nextB0;b1=targetB1=nextB1;b2=targetB2=nextB2;
+            a1=targetA1=nextA1;a2=targetA2=nextA2;
+            initialized=true;rampRemaining=0;return;
+        }
+        if(nextB0==targetB0&&nextB1==targetB1&&nextB2==targetB2&&nextA1==targetA1&&nextA2==targetA2)return;
+        targetB0=nextB0;targetB1=nextB1;targetB2=nextB2;targetA1=nextA1;targetA2=nextA2;
+        rampRemaining=std::max(1,static_cast<int>(std::lround(safeRate*.02)));
+        const double duration=static_cast<double>(rampRemaining);
+        stepB0=(targetB0-b0)/duration;stepB1=(targetB1-b1)/duration;stepB2=(targetB2-b2)/duration;
+        stepA1=(targetA1-a1)/duration;stepA2=(targetA2-a2)/duration;
     }
     float process(float x) noexcept {
         if(!std::isfinite(x)){reset();return 0.0f;}
@@ -32,11 +47,19 @@ struct Biquad {
         const double nextZ2=b2*static_cast<double>(x)-a2*y;
         if(!std::isfinite(y)||std::abs(y)>std::numeric_limits<float>::max()||!std::isfinite(nextZ1)||!std::isfinite(nextZ2)){reset();return 0.0f;}
         z1=nextZ1;z2=nextZ2;
+        if(rampRemaining>0){
+            --rampRemaining;
+            if(rampRemaining==0){b0=targetB0;b1=targetB1;b2=targetB2;a1=targetA1;a2=targetA2;}
+            else {b0+=stepB0;b1+=stepB1;b2+=stepB2;a1+=stepA1;a2+=stepA2;}
+        }
         return static_cast<float>(y);
     }
-    void reset() noexcept { z1=z2=0; }
+    void reset() noexcept {
+        z1=z2=0.0;
+        if(rampRemaining>0){b0=targetB0;b1=targetB1;b2=targetB2;a1=targetA1;a2=targetA2;}
+        rampRemaining=0;
+    }
 };
-
 inline std::array<float,4> constrainCrossovers(std::array<float,4> requested,int splitCount,float minimum=20.0f,float maximum=20000.0f) noexcept {
     const int count=std::clamp(splitCount,0,4);
     float previous=minimum;

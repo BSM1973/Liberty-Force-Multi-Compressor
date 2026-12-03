@@ -45,6 +45,17 @@ int main(){
             }
         }
     }
+    force::ComplementarySplit movingCrossover;
+    movingCrossover.set(1200.0,sr,4);
+    for(int n=0;n<512;++n){float low=0,high=0;movingCrossover.process(.5f*std::sin(2.0*3.141592653589793*440.0*n/sr),low,high);}
+    movingCrossover.set(6000.0,sr,4);
+    if(movingCrossover.low[0].rampRemaining<=0){std::cerr<<"Crossover frequency change was not smoothed\\n";return 18;}
+    for(int n=0;n<sr*.025;++n){
+        const float input=.5f*std::sin(2.0*3.141592653589793*440.0*n/sr);float low=0,high=0;
+        movingCrossover.process(input,low,high);
+        if(!std::isfinite(low)||!std::isfinite(high)||std::abs((low+high)-input)>1.0e-6f){std::cerr<<"Smoothed crossover failed to reconstruct audio\\n";return 18;}
+    }
+    if(movingCrossover.low[0].rampRemaining!=0){std::cerr<<"Crossover coefficient ramp did not complete\\n";return 18;}
     for(int splitCount=2;splitCount<=4;++splitCount){
         const auto ordered=force::constrainCrossovers({8000.0f,100.0f,5000.0f,1000.0f},splitCount);
         const auto extreme=force::constrainCrossovers({20000.0f,20000.0f,20000.0f,20000.0f},splitCount);

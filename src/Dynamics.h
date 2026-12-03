@@ -78,13 +78,18 @@ enum class Circuit { clean, vca, fet, opto, variMu, adaptive };
 struct Compressor {
     float envelope=0, slowEnvelope=0, rmsEnvelope=0, sidechainInputState=0, sidechainOutputState=0, activity=0, gainReductionDb=0;
     float adaptiveActivitySampleRate=0.0f, adaptiveActivityCoefficient=0.0f;
+    float sidechainFilterSampleRate=0.0f, sidechainFilterFrequency=0.0f, sidechainFilterCoefficient=1.0f;
     float filterSidechain(float input,float sampleRate,float hpHz) noexcept {
         input=std::isfinite(input)?input:0.0f;
         sampleRate=std::isfinite(sampleRate)&&sampleRate>=1000.0f?sampleRate:48000.0f;
         hpHz=std::clamp(std::isfinite(hpHz)?hpHz:0.0f,0.0f,sampleRate*.45f);
         if(hpHz<=0.0f){sidechainInputState=input;sidechainOutputState=0.0f;return input;}
-        const float alpha=std::exp(-6.28318530718f*hpHz/sampleRate);
-        const float output=alpha*(sidechainOutputState+input-sidechainInputState);
+        if(sampleRate!=sidechainFilterSampleRate||hpHz!=sidechainFilterFrequency){
+            sidechainFilterSampleRate=sampleRate;
+            sidechainFilterFrequency=hpHz;
+            sidechainFilterCoefficient=std::exp(-6.28318530718f*hpHz/sampleRate);
+        }
+        const float output=sidechainFilterCoefficient*(sidechainOutputState+input-sidechainInputState);
         sidechainInputState=input;
         sidechainOutputState=std::isfinite(output)?output:0.0f;
         return sidechainOutputState;

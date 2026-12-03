@@ -105,6 +105,17 @@ int main(){
     if(!std::isfinite(extremeOutput)||extremeOutput!=maxFloat){std::cerr<<"Makeup gain overflow was not safely bounded\\n";return 15;}
     const float negativeExtremeOutput=extremeCompressor.process(-maxFloat,0.0f,48000.0f,-18.0f,1.0f,10.0f,120.0f,0.0f,24.0f,1.0f,force::Circuit::clean);
     if(!std::isfinite(negativeExtremeOutput)||negativeExtremeOutput!=-maxFloat){std::cerr<<"Negative makeup gain overflow was not safely bounded\\n";return 15;}
+    force::Compressor linkedLeft,linkedRight;
+    for(int n=0;n<static_cast<int>(sr*.05);++n){
+        linkedLeft.process(.8f,.8f,sr,-18.0f,4.0f,8.0f,120.0f,6.0f,0.0f,1.0f,force::Circuit::clean);
+        linkedRight.process(.2f,.2f,sr,-18.0f,4.0f,8.0f,120.0f,6.0f,0.0f,1.0f,force::Circuit::clean);
+    }
+    const float commonGain=linkedLeft.process(1.0f,.8f,sr,-18.0f,4.0f,8.0f,120.0f,6.0f,0.0f,1.0f,force::Circuit::clean);
+    linkedRight.copyGainStateFrom(linkedLeft);
+    if(std::abs(linkedLeft.envelope-linkedRight.envelope)>1.0e-7f||std::abs(linkedLeft.gainReductionDb-linkedRight.gainReductionDb)>1.0e-7f){std::cerr<<"Fully linked compressor channels did not share gain state\\n";return 17;}
+    const float linkedGainLeft=linkedLeft.process(.8f,.8f,sr,-18.0f,4.0f,8.0f,120.0f,6.0f,0.0f,1.0f,force::Circuit::clean);
+    const float linkedGainRight=linkedRight.process(.2f,.8f,sr,-18.0f,4.0f,8.0f,120.0f,6.0f,0.0f,1.0f,force::Circuit::clean);
+    if(!std::isfinite(commonGain)||!std::isfinite(linkedGainLeft)||!std::isfinite(linkedGainRight)||std::abs(linkedGainLeft/.8f-linkedGainRight/.2f)>1.0e-5f){std::cerr<<"Stereo-linked channels did not share the same gain\\n";return 17;}
     force::Compressor comp;double before=0,after=0;
     for(int n=0;n<sr/2;++n){float x=.8f*std::sin(2.0*3.141592653589793*100.0*n/sr);float y=comp.process(x,x,sr,-18,4,5,80,6,0,1,force::Circuit::clean);if(n>sr/10){before+=x*x;after+=y*y;}}
     if(!(after<before)){std::cerr<<"Compressor did not reduce a signal above threshold\n";return 2;}

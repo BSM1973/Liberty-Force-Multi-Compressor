@@ -167,6 +167,12 @@ struct Compressor {
         const double safeOutput=std::clamp(output,-static_cast<double>(std::numeric_limits<float>::max()),static_cast<double>(std::numeric_limits<float>::max()));
         return static_cast<float>(safeOutput);
     }
+    void copyGainStateFrom(const Compressor& other) noexcept {
+        envelope=other.envelope;slowEnvelope=other.slowEnvelope;rmsEnvelope=other.rmsEnvelope;
+        activity=other.activity;gainReductionDb=other.gainReductionDb;
+        adaptiveActivitySampleRate=other.adaptiveActivitySampleRate;
+        adaptiveActivityCoefficient=other.adaptiveActivityCoefficient;
+    }
     void reset() noexcept { envelope=slowEnvelope=rmsEnvelope=sidechainInputState=sidechainOutputState=activity=gainReductionDb=0; }
 };
 }

@@ -106,10 +106,10 @@ int main(){
                 }
                 return std::sqrt(outputEnergy/inputEnergy);
             };
-            const double belowCutoff=measuredGain(cutoff*.25);
+            const double belowCutoff=measuredGain(cutoff*.5);
             const double corner=measuredGain(cutoff);
             const double aboveCutoff=measuredGain(cutoff*4.0);
-            if(!std::isfinite(belowCutoff)||belowCutoff>.36||std::abs(corner-.7071067811865476)>.025||aboveCutoff<.90){
+            if(!std::isfinite(belowCutoff)||belowCutoff>.52||std::abs(corner-.7071067811865476)>.01||aboveCutoff<.90){
                 std::cerr<<"Sidechain high-pass response failed at "<<rate<<" Hz / "<<cutoff<<" Hz: "<<belowCutoff<<", "<<corner<<", "<<aboveCutoff<<"\\n";return 12;
             }
         }

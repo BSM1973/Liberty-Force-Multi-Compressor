@@ -87,9 +87,11 @@ struct Compressor {
         if(sampleRate!=sidechainFilterSampleRate||hpHz!=sidechainFilterFrequency){
             sidechainFilterSampleRate=sampleRate;
             sidechainFilterFrequency=hpHz;
-            sidechainFilterCoefficient=std::exp(-6.28318530718f*hpHz/sampleRate);
+            const float warpedFrequency=std::tan(3.14159265359f*hpHz/sampleRate);
+            sidechainFilterCoefficient=(1.0f-warpedFrequency)/(1.0f+warpedFrequency);
         }
-        const float output=sidechainFilterCoefficient*(sidechainOutputState+input-sidechainInputState);
+        const float inputCoefficient=(1.0f+sidechainFilterCoefficient)*0.5f;
+        const float output=inputCoefficient*(input-sidechainInputState)+sidechainFilterCoefficient*sidechainOutputState;
         sidechainInputState=input;
         sidechainOutputState=std::isfinite(output)?output:0.0f;
         return sidechainOutputState;

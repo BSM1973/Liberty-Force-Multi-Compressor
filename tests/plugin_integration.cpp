@@ -1,6 +1,7 @@
 #include "PluginProcessor.h"
 #include <cmath>
 #include <iostream>
+#include <limits>
 
 namespace {
 int fail(const char* message) {
@@ -123,6 +124,35 @@ int main() {
                 for (int sample = 0; sample < 512; ++sample)
                     if (!std::isfinite(oversampledBuffer.getSample(channel, sample)))
                         return fail("Oversampling emitted a non-finite output sample");
+        }
+    }
+
+    for(int oversamplingMode=0;oversamplingMode<3;++oversamplingMode){
+        ForceMultiCompressorAudioProcessor hostileInputProcessor;
+        if(!setParameter(hostileInputProcessor,"oversampling",static_cast<float>(oversamplingMode)))
+            return fail("Oversampling control missing from non-finite input recovery test");
+        hostileInputProcessor.prepareToPlay(48000.0,256);
+        juce::MidiBuffer hostileInputMidi;
+        for(int blockIndex=0;blockIndex<2;++blockIndex){
+            juce::AudioBuffer<float> hostileInputBuffer(2,256);
+            for(int channel=0;channel<2;++channel)
+                for(int sample=0;sample<256;++sample)
+                    hostileInputBuffer.setSample(channel,sample,.2f*std::sin(.03f*static_cast<float>(sample+channel)));
+            if(blockIndex==0){
+                hostileInputBuffer.setSample(0,77,std::numeric_limits<float>::quiet_NaN());
+                hostileInputBuffer.setSample(1,151,std::numeric_limits<float>::infinity());
+            }
+            hostileInputProcessor.processBlock(hostileInputBuffer,hostileInputMidi);
+            double blockEnergy=0.0;
+            for(int channel=0;channel<2;++channel)
+                for(int sample=0;sample<256;++sample){
+                    const float output=hostileInputBuffer.getSample(channel,sample);
+                    if(!std::isfinite(output))
+                        return fail("Non-finite input contaminated the oversampling pipeline");
+                    if(blockIndex==1)blockEnergy+=static_cast<double>(output)*output;
+                }
+            if(blockIndex==1&&blockEnergy<=1.0e-8)
+                return fail("Audio processing did not recover after a non-finite input sample");
         }
     }
 

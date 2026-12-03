@@ -98,9 +98,9 @@ int main() {
         || !parameterNear(customRestored, "band4_circuit", 4.0f, 0.01f))
         return fail("Custom parameter state did not survive a host state round-trip");
 
-    constexpr double rates[] = {44100.0, 48000.0, 96000.0, 192000.0};
+    constexpr double oversamplingRates[] = {44100.0, 48000.0, 96000.0, 192000.0};
     for (int oversampling = 0; oversampling < 3; ++oversampling) {
-        for (double rate : rates) {
+        for (double rate : oversamplingRates) {
             ForceMultiCompressorAudioProcessor oversampledProcessor;
             if (!setParameter(oversampledProcessor, "oversampling", static_cast<float>(oversampling)))
                 return fail("Oversampling control is missing from host parameters");

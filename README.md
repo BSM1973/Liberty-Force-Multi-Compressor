@@ -11,7 +11,7 @@ Liberty multiband dynamics plug-in built with JUCE 8. The initial native build t
 - 100 distinct factory programs organized by source and compression character, plus separately saved user preset XML files and working plug-in undo/redo.
 - GitHub Actions builds macOS ARM64 AU/VST3 and Windows x64 VST3 artifacts; DSP and host integration tests cover the factory bank and 1x, 2x and 4x processing, with pluginval and Apple's auval validating the installed formats.
 
-The interface opens at the dimensions of the supplied 2048 × 1365 reference and can be resized. The live input/output spectrum uses a 2048-sample FFT. The Oversampling selector switches the processing engine between 1x, 2x and 4x using JUCE's polyphase IIR filters. A fixed maximum latency is reported to the host and maintained across all modes.
+The interface opens scaled to fit the primary display while retaining the 2048 × 1365 reference proportions, and can be resized down to 640 × 427. Interface text uses an explicit Arial font with size-aware label and control sizing. The live input/output spectrum uses a 2048-sample FFT. The Oversampling selector switches the processing engine between 1x, 2x and 4x using JUCE's polyphase IIR filters. A fixed maximum latency is reported to the host and maintained across all modes.
 
 ## Build locally
 

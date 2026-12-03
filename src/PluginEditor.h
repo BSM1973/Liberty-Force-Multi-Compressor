@@ -9,6 +9,8 @@
 class ForceLookAndFeel final : public juce::LookAndFeel_V4 {
 public:
     void drawRotarySlider(juce::Graphics&,int,int,int,int,float,float,float,juce::Slider&) override;
+    juce::Font getComboBoxFont(juce::ComboBox&) override;
+    juce::Font getTextButtonFont(juce::TextButton&,int buttonHeight) override;
 };
 
 class ResettableSlider final : public juce::Slider {

@@ -77,6 +77,7 @@ struct ComplementarySplit {
 enum class Circuit { clean, vca, fet, opto, variMu, adaptive };
 struct Compressor {
     float envelope=0, slowEnvelope=0, rmsEnvelope=0, sidechainInputState=0, sidechainOutputState=0, activity=0, gainReductionDb=0;
+    float adaptiveActivitySampleRate=0.0f, adaptiveActivityCoefficient=0.0f;
     float filterSidechain(float input,float sampleRate,float hpHz) noexcept {
         input=std::isfinite(input)?input:0.0f;
         sampleRate=std::isfinite(sampleRate)&&sampleRate>=1000.0f?sampleRate:48000.0f;
@@ -131,8 +132,11 @@ struct Compressor {
                 attackScale=1.8f;releaseScale=1.7f;kneeScale=2.0f;
                 break;
             case Circuit::adaptive: {
-                const float activityCoeff=1.0f-std::exp(-1.0f/(8.0e-3f*safeRate));
-                activity+=activityCoeff*(std::abs(peak-envelope)-activity);
+                if(adaptiveActivitySampleRate!=safeRate){
+                    adaptiveActivitySampleRate=safeRate;
+                    adaptiveActivityCoefficient=1.0f-std::exp(-1.0f/(8.0e-3f*safeRate));
+                }
+                activity+=adaptiveActivityCoefficient*(std::abs(peak-envelope)-activity);
                 attackScale=std::clamp(.65f+activity*2.0f,.65f,1.5f);
                 releaseScale=std::clamp(2.2f-activity*5.0f,.55f,2.2f);
                 kneeScale=1.5f;

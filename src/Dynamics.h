@@ -8,6 +8,11 @@ namespace force {
 inline float finiteValue(float value,float fallback) noexcept { return std::isfinite(value)?value:fallback; }
 inline double safeSampleRate(double rate) noexcept { return std::isfinite(rate)&&rate>=1000.0?std::min(rate,768000.0):48000.0; }
 inline float finiteSample(float sample) noexcept { return finiteValue(sample,0.0f); }
+inline float safeAudioOutput(double value) noexcept {
+    if(!std::isfinite(value))return 0.0f;
+    const double limit=static_cast<double>(std::numeric_limits<float>::max());
+    return static_cast<float>(std::clamp(value,-limit,limit));
+}
 
 struct Biquad {
     double b0=1, b1=0, b2=0, a1=0, a2=0;

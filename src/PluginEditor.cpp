@@ -6,13 +6,18 @@ namespace {
 const juce::Colour bg=juce::Colour::fromRGB(48,55,59),panel=juce::Colour::fromRGB(42,50,54),edge=juce::Colour::fromRGB(91,106,112),ink=juce::Colour::fromRGB(215,223,225),muted=juce::Colour::fromRGB(153,167,171);
 const std::array<juce::Colour,5> accents={juce::Colour::fromRGB(131,193,186),juce::Colour::fromRGB(170,168,207),juce::Colour::fromRGB(196,200,121),juce::Colour::fromRGB(214,155,117),juce::Colour::fromRGB(153,190,209)};
 juce::Font interfaceFont(float height,int style=juce::Font::plain){return juce::Font("Arial",height,style);}
-juce::Point<int> initialEditorSize(){
+juce::Point<int> maximumEditorSize(){
     const auto* display=juce::Desktop::getInstance().getDisplays().getPrimaryDisplay();
-    if(display==nullptr)return {778,519};
+    if(display==nullptr)return {1638,1093};
     const auto area=display->userArea;
-    const float fitWidth=static_cast<float>(area.getWidth())*.90f/2048.0f;
-    const float fitHeight=static_cast<float>(area.getHeight())*.76f/1366.0f;
-    const float scale=std::clamp(std::min({fitWidth,fitHeight,.38f}),.28f,.38f);
+    const float scale=std::min(static_cast<float>(area.getWidth())*.96f/2048.0f,
+                               static_cast<float>(area.getHeight())*.90f/1366.0f);
+    return {juce::roundToInt(2048.0f*scale),juce::roundToInt(1366.0f*scale)};
+}
+juce::Point<int> initialEditorSize(){
+    const auto maximum=maximumEditorSize();
+    const float scale=std::min({static_cast<float>(maximum.x)/2048.0f,
+                                static_cast<float>(maximum.y)/1366.0f,.40f});
     return {juce::roundToInt(2048.0f*scale),juce::roundToInt(1366.0f*scale)};
 }
 juce::String bandPrefix(int i){return "band"+juce::String(i+1)+"_";}
@@ -36,7 +41,7 @@ void ForceLookAndFeel::drawRotarySlider(juce::Graphics& g,int x,int y,int w,int 
 ForceMultiCompressorAudioProcessorEditor::ForceMultiCompressorAudioProcessorEditor(ForceMultiCompressorAudioProcessor& p)
     :AudioProcessorEditor(&p),processor(p),graph(*this){
     inputSpectrumDb.fill(-72.0f);outputSpectrumDb.fill(-72.0f);
-    setLookAndFeel(&look);const auto initialSize=initialEditorSize();setSize(initialSize.x,initialSize.y);setResizable(true,true);getConstrainer()->setSizeLimits(std::min(560,initialSize.x),std::min(373,initialSize.y),initialSize.x,initialSize.y);
+    setLookAndFeel(&look);const auto initialSize=initialEditorSize(),maximumSize=maximumEditorSize();setSize(initialSize.x,initialSize.y);setResizable(true,true);getConstrainer()->setSizeLimits(std::min(560,initialSize.x),std::min(373,initialSize.y),maximumSize.x,maximumSize.y);getConstrainer()->setFixedAspectRatio(2048.0/1366.0);
     addAndMakeVisible(graph);
     addLabel(versionLabel,"MK I / 1.1",12,false,juce::Justification::centredRight);addLabel(brandLabel,"LIBERTY",35,true);addLabel(titleLabel,"FORCE  MULTI COMPRESSOR",37,false);addLabel(subtitleLabel,"MULTIBAND DYNAMICS PROCESSOR",14,true);addLabel(sectionLabel,"FREQUENCY & DYNAMICS",18,true);addLabel(sectionNote,"COMPLEMENTARY CROSSOVERS",14,true);addLabel(phaseLabel,"MINIMUM PHASE | NO LOOKAHEAD",12,true);addLabel(masterLabel,"MASTER",18,true);addLabel(masterNote,"SIGNAL MANAGEMENT",11,true);addLabel(footerLeft,"LIBERTY ENGINE | STEREO DYNAMICS",12,true);addLabel(footerCenter,"SHIFT + DRAG: FINE   /   DOUBLE-CLICK: VALUE   /   CTRL / CMD + CLICK: RESET",12,true,juce::Justification::centred);addLabel(footerRight,"FORCE SERIES",12,true,juce::Justification::centredRight);addLabel(circuitLabel,"CIRCUIT",15,true,juce::Justification::centredRight);addLabel(bandsLabel,"BANDS",15,true,juce::Justification::centredRight);addLabel(slopeLabel,"SLOPE",15,true,juce::Justification::centredRight);addLabel(presetCaption,"PRESET",13,true);
     for(int i=0;i<5;++i){
@@ -104,11 +109,6 @@ void ForceMultiCompressorAudioProcessorEditor::paint(juce::Graphics& g){
 }
 
 void ForceMultiCompressorAudioProcessorEditor::resized(){
-    const auto maximumSize=initialEditorSize();
-    if(getWidth()>maximumSize.x||getHeight()>maximumSize.y){
-        setSize(std::min(getWidth(),maximumSize.x),std::min(getHeight(),maximumSize.y));
-        return;
-    }
     const float sx=static_cast<float>(getWidth())/2048.0f,sy=static_cast<float>(getHeight())/1366.0f;
     const float fontScale=std::min(sx,sy);
     for(int child=0;child<getNumChildComponents();++child)

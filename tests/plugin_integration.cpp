@@ -120,6 +120,9 @@ int main() {
 
     ForceMultiCompressorAudioProcessor switchingProcessor;
     switchingProcessor.prepareToPlay(48000.0, 256);
+    const int fixedReportedLatency=switchingProcessor.getLatencySamples();
+    if(fixedReportedLatency<=0)
+        return fail("Fixed oversampling latency was not reported during setup");
     juce::AudioBuffer<float> switchingBuffer(2, 256);
     juce::MidiBuffer switchingMidi;
     constexpr int oversamplingSequence[] = {1, 2, 0, 2, 1, 0};
@@ -130,9 +133,8 @@ int main() {
             for (int sample = 0; sample < switchingBuffer.getNumSamples(); ++sample)
                 switchingBuffer.setSample(channel, sample, 0.25f * std::sin(0.031f * static_cast<float>(sample + channel)));
         switchingProcessor.processBlock(switchingBuffer, switchingMidi);
-        if ((mode == 0 && switchingProcessor.getLatencySamples() != 0)
-            || (mode != 0 && switchingProcessor.getLatencySamples() <= 0))
-            return fail("Oversampling mode did not update host-reported latency");
+        if (switchingProcessor.getLatencySamples() != fixedReportedLatency)
+            return fail("Host-reported latency changed while switching oversampling modes");
         for (int channel = 0; channel < 2; ++channel)
             for (int sample = 0; sample < switchingBuffer.getNumSamples(); ++sample)
                 if (!std::isfinite(switchingBuffer.getSample(channel, sample)))
@@ -173,6 +175,9 @@ int main() {
             return false;
         constexpr int blockSize = 1024;
         audioProcessor.prepareToPlay(48000.0, blockSize);
+        const int reportedLatency=audioProcessor.getLatencySamples();
+        if(reportedLatency<=0)
+            return false;
         juce::MidiBuffer midi;
         for (int blockIndex = 0; blockIndex < 3; ++blockIndex) {
             juce::AudioBuffer<float> buffer(2, blockSize);
@@ -189,9 +194,16 @@ int main() {
             if (useBypass || blockIndex == 2) {
                 for (int channel = 0; channel < 2; ++channel) {
                     const auto* data = buffer.getReadPointer(channel);
-                    for (int sample = 0; sample < blockSize; ++sample)
-                        if (std::abs(data[sample] - expected[channel][sample]) > 1.0e-7f)
+                    for (int sample = 0; sample < blockSize; ++sample) {
+                        const int sourceIndex=blockIndex*blockSize+sample-reportedLatency;
+                        float delayedExpected=0.0f;
+                        if(sourceIndex>=0){
+                            const float phase=static_cast<float>(sourceIndex)*.013f;
+                            delayedExpected=.2f*std::sin(phase)+.05f*std::cos(phase*.37f);
+                        }
+                        if (std::abs(data[sample] - delayedExpected) > 1.0e-7f)
                             return false;
+                    }
                 }
                 if (useBypass)
                     return true;

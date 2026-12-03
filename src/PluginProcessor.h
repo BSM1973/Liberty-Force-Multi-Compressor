@@ -80,6 +80,12 @@ private:
     juce::SmoothedValue<float> inputGain,outputGain,wet,stereoLinkSmoother,masterBypassSmoother;
     juce::dsp::Oversampling<float> oversampler2x{2,1,juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR,true,true};
     juce::dsp::Oversampling<float> oversampler4x{2,2,juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR,true,true};
+    static constexpr size_t oversamplingDelayCapacity=128;
+    std::array<int,3> oversamplingLatencySamples{};
+    std::array<std::array<float,oversamplingDelayCapacity>,2> oversamplingDelayBuffer{};
+    size_t oversamplingDelayWrite=0;
+    int fixedOversamplingLatencySamples=0;
+    int extraOversamplingDelaySamples=0;
     double hostSampleRate=48000.0;
     double sampleRate=48000.0;
     int activeOversamplingChoice=0;

@@ -38,7 +38,7 @@ ForceMultiCompressorAudioProcessorEditor::ForceMultiCompressorAudioProcessorEdit
     inputSpectrumDb.fill(-72.0f);outputSpectrumDb.fill(-72.0f);
     setLookAndFeel(&look);const auto initialSize=initialEditorSize();setSize(initialSize.x,initialSize.y);setResizable(true,true);getConstrainer()->setSizeLimits(std::min(560,initialSize.x),std::min(373,initialSize.y),initialSize.x,initialSize.y);
     addAndMakeVisible(graph);
-    addLabel(versionLabel,"MK I / 1.0",12,false,juce::Justification::centredRight);addLabel(brandLabel,"LIBERTY",35,true);addLabel(titleLabel,"FORCE  MULTI COMPRESSOR",37,false);addLabel(subtitleLabel,"MULTIBAND DYNAMICS PROCESSOR",14,true);addLabel(sectionLabel,"FREQUENCY & DYNAMICS",18,true);addLabel(sectionNote,"COMPLEMENTARY CROSSOVERS",14,true);addLabel(phaseLabel,"MINIMUM PHASE | NO LOOKAHEAD",12,true);addLabel(masterLabel,"MASTER",18,true);addLabel(masterNote,"SIGNAL MANAGEMENT",11,true);addLabel(footerLeft,"LIBERTY ENGINE | STEREO DYNAMICS",12,true);addLabel(footerCenter,"SHIFT + DRAG: FINE   /   DOUBLE-CLICK: VALUE   /   CTRL / CMD + CLICK: RESET",12,true,juce::Justification::centred);addLabel(footerRight,"FORCE SERIES",12,true,juce::Justification::centredRight);addLabel(circuitLabel,"CIRCUIT",15,true,juce::Justification::centredRight);addLabel(bandsLabel,"BANDS",15,true,juce::Justification::centredRight);addLabel(slopeLabel,"SLOPE",15,true,juce::Justification::centredRight);addLabel(presetCaption,"PRESET",13,true);
+    addLabel(versionLabel,"MK I / 1.1",12,false,juce::Justification::centredRight);addLabel(brandLabel,"LIBERTY",35,true);addLabel(titleLabel,"FORCE  MULTI COMPRESSOR",37,false);addLabel(subtitleLabel,"MULTIBAND DYNAMICS PROCESSOR",14,true);addLabel(sectionLabel,"FREQUENCY & DYNAMICS",18,true);addLabel(sectionNote,"COMPLEMENTARY CROSSOVERS",14,true);addLabel(phaseLabel,"MINIMUM PHASE | NO LOOKAHEAD",12,true);addLabel(masterLabel,"MASTER",18,true);addLabel(masterNote,"SIGNAL MANAGEMENT",11,true);addLabel(footerLeft,"LIBERTY ENGINE | STEREO DYNAMICS",12,true);addLabel(footerCenter,"SHIFT + DRAG: FINE   /   DOUBLE-CLICK: VALUE   /   CTRL / CMD + CLICK: RESET",12,true,juce::Justification::centred);addLabel(footerRight,"FORCE SERIES",12,true,juce::Justification::centredRight);addLabel(circuitLabel,"CIRCUIT",15,true,juce::Justification::centredRight);addLabel(bandsLabel,"BANDS",15,true,juce::Justification::centredRight);addLabel(slopeLabel,"SLOPE",15,true,juce::Justification::centredRight);addLabel(presetCaption,"PRESET",13,true);
     for(int i=0;i<5;++i){
         addLabel(bandTitles[static_cast<size_t>(i)],"0"+juce::String(i+1)+"  "+juce::String(i==0?"LOW":i==1?"LOW MID":i==2?"HIGH MID":i==3?"HIGH":"AIR"),16,true);
         addLabel(bandAlgorithms[static_cast<size_t>(i)],"GLOBAL",10,true);
@@ -104,6 +104,11 @@ void ForceMultiCompressorAudioProcessorEditor::paint(juce::Graphics& g){
 }
 
 void ForceMultiCompressorAudioProcessorEditor::resized(){
+    const auto maximumSize=initialEditorSize();
+    if(getWidth()>maximumSize.x||getHeight()>maximumSize.y){
+        setSize(std::min(getWidth(),maximumSize.x),std::min(getHeight(),maximumSize.y));
+        return;
+    }
     const float sx=static_cast<float>(getWidth())/2048.0f,sy=static_cast<float>(getHeight())/1366.0f;
     const float fontScale=std::min(sx,sy);
     for(int child=0;child<getNumChildComponents();++child)

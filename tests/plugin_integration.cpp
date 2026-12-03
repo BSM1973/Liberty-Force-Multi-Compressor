@@ -34,6 +34,15 @@ int main() {
         if (processor.getCurrentProgram() != index || !processor.hasFactoryPresetSelection()
             || processor.getProgramName(index).isEmpty())
             return fail("Factory program selection failed through the AudioProcessor interface");
+
+        const auto selectedState = processor.state.copyState();
+        juce::MemoryBlock presetState;
+        processor.getStateInformation(presetState);
+        ForceMultiCompressorAudioProcessor restoredPreset;
+        restoredPreset.setStateInformation(presetState.getData(), static_cast<int>(presetState.getSize()));
+        if (restoredPreset.getCurrentProgram() != index || !restoredPreset.hasFactoryPresetSelection()
+            || !selectedState.isEquivalentTo(restoredPreset.state.copyState()))
+            return fail("A factory preset did not survive a complete host state round-trip");
     }
 
     juce::StringArray uniqueProgramNames;

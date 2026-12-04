@@ -1,4 +1,5 @@
 #include "PluginProcessor.h"
+#include "PluginEditor.h"
 #include <cmath>
 #include <iostream>
 #include <limits>
@@ -106,6 +107,27 @@ int main() {
         if(!parameterStateMatches(uiProcessor,expected)||!parameterNear(uiProcessor,"input",6.0f))return fail("Preset reload or global trim preservation failed");
         const auto reportFolder=juce::File::getCurrentWorkingDirectory().getChildFile("reports");
         if(reportFolder.createDirectory().failed())return fail("Cannot create UI report folder");
+        // Render the actual custom menu drawing functions in every relevant state.
+        {
+            ForceLookAndFeel skin;
+            juce::Image image(juce::Image::ARGB,340,220,true);
+            juce::Graphics g(image);
+            skin.drawPopupMenuBackground(g,340,220);
+            skin.drawPopupMenuItem(g,{8,8,324,34},false,true,false,false,false,"Clean Digital","",nullptr,nullptr);
+            skin.drawPopupMenuItem(g,{8,44,324,34},false,true,true,true,false,"Vintage VCA","",nullptr,nullptr);
+            skin.drawPopupMenuItem(g,{8,80,324,34},false,false,false,false,false,"Disabled","",nullptr,nullptr);
+            skin.drawPopupMenuItem(g,{8,116,324,8},true,true,false,false,false,"","",nullptr,nullptr);
+            skin.drawPopupMenuItem(g,{8,126,324,34},false,true,false,false,true,"Categories","",nullptr,nullptr);
+            juce::ComboBox combo;
+            combo.setSize(300,32);
+            {juce::Graphics::ScopedSaveState save(g);g.setOrigin(20,174);skin.drawComboBox(g,300,32,false,0,0,0,0,combo);}
+            if(image.getPixelAt(20,55)==image.getPixelAt(20,20))return fail("Menu highlight not visually distinct");
+            const auto png=reportFolder.getChildFile("force-premium-menu-states.png");
+            if(png.existsAsFile()&&!png.deleteFile())return fail("Cannot replace menu snapshot");
+            juce::FileOutputStream stream(png);juce::PNGImageFormat format;
+            if(!stream.openedOk()||!format.writeImageToStream(image,stream))return fail("Cannot write menu snapshot");
+            stream.flush();
+        }
         const int widths[]={560,960,1152,1344};
         for(int requested:widths){
             const int width=std::min(requested,limits->getMaximumWidth());

@@ -55,6 +55,17 @@ int main() {
     {
         juce::ScopedJuceInitialiser_GUI gui;
         ForceMultiCompressorAudioProcessor uiProcessor;
+        const auto presetFolder=juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("Liberty Music Software").getChildFile("Force Multi Compressor").getChildFile("Presets");
+        if(presetFolder.createDirectory().failed())return fail("Cannot create preset fixture folder");
+        struct FixtureCleanup {juce::File valid,invalid;~FixtureCleanup(){valid.deleteFile();invalid.deleteFile();}};
+        const auto fixtureName=juce::String("QA User ")+juce::Uuid().toString();
+        FixtureCleanup fixture{presetFolder.getChildFile(fixtureName+".xml"),presetFolder.getChildFile(fixtureName+" Invalid.xml")};
+        ForceMultiCompressorAudioProcessor fixtureProcessor;
+        fixtureProcessor.setCurrentProgram(53);
+        if(!setParameter(fixtureProcessor,"input",4.0f)||!setParameter(fixtureProcessor,"band1_threshold",-35.0f))return fail("Cannot configure user fixture");
+        const auto fixtureXml=fixtureProcessor.state.copyState().createXml();
+        if(!fixtureXml||!fixture.valid.replaceWithText(fixtureXml->toString())||!fixture.invalid.replaceWithText("<invalid/>"))
+            return fail("Cannot write user preset fixtures");
         std::unique_ptr<juce::AudioProcessorEditor> editor(uiProcessor.createEditorIfNeeded());
         if (!editor || !editor->isResizable() || editor->getConstrainer()==nullptr)
             return fail("Editor missing or not resizable");
@@ -123,6 +134,26 @@ int main() {
         user->onClick();
         if(category->getSelectedId()!=1)return fail("User filter retains a factory-only category");
         filter->onClick();panel->setVisible(false);
+        browser->onClick();user->onClick();
+        search->setText(fixtureName,false);search->onTextChange();
+        if(list->getModel()->getNumRows()!=2)return fail("User fixture discovery failed");
+        search->setText(fixtureName+" Invalid",false);search->onTextChange();
+        juce::MemoryBlock beforeInvalid,afterInvalid;
+        uiProcessor.getStateInformation(beforeInvalid);
+        list->getModel()->returnKeyPressed(0);
+        uiProcessor.getStateInformation(afterInvalid);
+        if(!panel->isVisible()||beforeInvalid!=afterInvalid)return fail("Invalid preset changed audio state or closed browser");
+        search->setText(fixtureName,false);search->onTextChange();
+        // Files are sorted lexically on discovery; choose the valid row by comparing names through search.
+        // The valid filename sorts before the variant only when the extension sorts first; use exact index via two attempts.
+        bool validLoaded=false;
+        for(int row=0;row<2&&!validLoaded;++row){
+            list->getModel()->returnKeyPressed(row);
+            validLoaded=!panel->isVisible();
+        }
+        if(!validLoaded||!parameterStateMatches(uiProcessor,fixtureProcessor)||uiProcessor.hasFactoryPresetSelection())
+            return fail("User preset did not restore full parameter state");
+        browser->onClick();filter->onClick();search->setText("",false);search->onTextChange();panel->setVisible(false);
         const auto reportFolder=juce::File::getCurrentWorkingDirectory().getChildFile("reports");
         if(reportFolder.createDirectory().failed())return fail("Cannot create UI report folder");
         // Render the actual custom menu drawing functions in every relevant state.

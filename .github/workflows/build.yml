@@ -1,7 +1,7 @@
 name: Force Multi Compressor — Native Builds
 on:
   push:
-    branches: [main]
+    branches: [main, "qa/force-browser-visual"]
   workflow_dispatch:
   schedule:
     # Hourly builds in UTC through 08:00 Paris on 2026-12-04.
@@ -134,4 +134,6 @@ jobs:
             build/Testing/Temporary/LastTest.log
             reports/*.xml
             reports/*.txt
+            build/reports/*.png
+            build/Release/reports/*.png
           if-no-files-found: warn

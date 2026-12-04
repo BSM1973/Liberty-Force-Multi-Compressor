@@ -135,10 +135,31 @@ int main() {
         const bool original=star->getToggleState();
         star->onClick();
         if(star->getToggleState()==original)return fail("Favorite toggle did not change");
+        // Verify a fresh instance reads the saved favorite from disk, rather than sharing UI state.
+        const auto readFavoriteInFreshEditor=[&](){
+            ForceMultiCompressorAudioProcessor freshProcessor;
+            freshProcessor.setCurrentProgram(0);
+            std::unique_ptr<juce::AudioProcessorEditor> fresh(freshProcessor.createEditorIfNeeded());
+            auto* open=dynamic_cast<juce::TextButton*>(fresh->findChildWithID("force-preset-browser"));
+            auto* freshPanel=fresh->findChildWithID("force-preset-panel");
+            if(!open||!freshPanel)return -1;
+            open->onClick();
+            auto* freshFilter=dynamic_cast<juce::TextButton*>(freshPanel->findChildWithID("force-preset-filter-1"));
+            auto* freshSearch=dynamic_cast<juce::TextEditor*>(freshPanel->findChildWithID("force-preset-search"));
+            auto* freshStar=dynamic_cast<juce::TextButton*>(freshPanel->findChildWithID("force-preset-favorite"));
+            if(!freshFilter||!freshSearch||!freshStar)return -1;
+            freshFilter->onClick();freshSearch->setText(freshProcessor.getProgramName(0),false);freshSearch->onTextChange();
+            return freshStar->getToggleState()?1:0;
+        };
+        const int persisted=readFavoriteInFreshEditor();
         favorites->onClick();
         if(list->getModel()->getNumRows()!=(original?0:1))return fail("Favorite filter failed");
         filter->onClick();star->onClick();
         if(star->getToggleState()!=original)return fail("Favorite restoration failed");
+        const int restoredFavorite=readFavoriteInFreshEditor();
+        if(persisted!=(original?0:1)||restoredFavorite!=(original?1:0))
+            return fail("Favorite persistence across editor recreation failed");
+        std::cout<<"Favorite persistence and restoration qualified\n";
         category->setSelectedId(2,juce::sendNotificationSync);
         user->onClick();
         if(category->getSelectedId()!=1)return fail("User filter retains a factory-only category");

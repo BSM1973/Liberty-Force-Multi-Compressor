@@ -1,7 +1,7 @@
 name: Force Multi Compressor — Native Builds
 on:
   push:
-    branches: [main]
+    branches: [main, "qa/force-release-checksums"]
   workflow_dispatch:
   schedule:
     # Hourly builds in UTC through 08:00 Paris on 2026-12-04.
@@ -123,6 +123,22 @@ jobs:
           New-Item -ItemType Directory -Force reports | Out-Null
           & ".\\pluginval-bin\\pluginval.exe" validate --strictness-level 5 --skip-gui-tests --junit-xml reports/pluginval-windows-vst3.xml "dist-check/Force Multi Compressor.vst3"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Generate macOS distribution checksums
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd dist && shasum -a 256 ./*.zip) > reports/distribution-sha256.txt
+          (cd dist && shasum -a 256 -c ../reports/distribution-sha256.txt)
+      - name: Generate Windows distribution checksum
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $archive = Get-Item -LiteralPath 'dist/Force-Multi-Compressor-VST3-Windows-x64.zip'
+          $hash = (Get-FileHash -LiteralPath $archive.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $($archive.Name)" | Set-Content -Encoding ascii reports/distribution-sha256.txt
+          Get-Content reports/distribution-sha256.txt
       - name: Upload macOS VST3 bundle
         if: runner.os == 'macOS'
         uses: actions/upload-artifact@v4

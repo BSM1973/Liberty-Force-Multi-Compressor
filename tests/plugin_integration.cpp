@@ -604,6 +604,33 @@ int main() {
             return fail("AudioProcessor produced silence for a finite input signal");
     }
 
+    // Final release regression: exercise real DSP at low-latency and standard buffer sizes.
+    int qualifiedConfigurations=0;
+    for(double rate:rates)for(int blockSize:{32,64,128,256,512})for(int mode=0;mode<3;++mode){
+        ForceMultiCompressorAudioProcessor smallBufferProcessor;
+        smallBufferProcessor.setCurrentProgram(17);
+        if(!setParameter(smallBufferProcessor,"oversampling",(float)mode))
+            return fail("Cannot configure small buffer oversampling");
+        smallBufferProcessor.prepareToPlay(rate,blockSize);
+        juce::AudioBuffer<float> signal(2,blockSize);
+        juce::MidiBuffer midi;
+        double energy=0.0;
+        for(int block=0;block<32;++block){
+            for(int channel=0;channel<2;++channel)for(int sample=0;sample<blockSize;++sample){
+                const double time=(block*blockSize+sample)/rate;
+                signal.setSample(channel,sample,(float)(.17*std::sin(6.283185307179586*997.0*time+channel*.2)+.09*std::sin(6.283185307179586*89.0*time)));
+            }
+            smallBufferProcessor.processBlock(signal,midi);
+            for(int channel=0;channel<2;++channel)for(int sample=0;sample<blockSize;++sample){
+                const auto output=signal.getSample(channel,sample);
+                if(!std::isfinite(output))return fail("Small buffer regression: nonfinite audio");
+                if(block>=16)energy+=(double)output*output;
+            }
+        }
+        if(energy<=1.0e-8)return fail("Small buffer regression: silent output");
+        ++qualifiedConfigurations;
+    }
+    std::cout<<"Small buffer DSP configurations qualified: "<<qualifiedConfigurations<<"\n";
     auto runTransparentCheck = [](int oversamplingMode, bool useBypass) {
         ForceMultiCompressorAudioProcessor audioProcessor;
         if (!setParameter(audioProcessor, "input", 0.0f)

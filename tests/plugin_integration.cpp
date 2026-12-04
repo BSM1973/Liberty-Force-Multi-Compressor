@@ -186,6 +186,25 @@ int main() {
         prev->onClick();
         if(uiProcessor.getCurrentProgram()!=99||!uiProcessor.hasFactoryPresetSelection())return fail("Navigation back to factory failed");
         browser->onClick();filter->onClick();search->setText("",false);search->onTextChange();panel->setVisible(false);
+        // Exercise all factory presets through the actual editor browser, in category and search mode.
+        ForceMultiCompressorAudioProcessor browserExpected;
+        for(int index=0;index<100;++index){
+            browser->onClick();filter->onClick();
+            category->setSelectedId(2+index/10,juce::sendNotificationSync);
+            search->setText(uiProcessor.getProgramName(index),false);search->onTextChange();
+            if(list->getModel()->getNumRows()!=1)return fail("Factory browser exact search failed");
+            list->getModel()->returnKeyPressed(0);
+            if(panel->isVisible()||!uiProcessor.hasFactoryPresetSelection()||uiProcessor.getCurrentProgram()!=index)
+                return fail("Factory browser selection mismatch");
+            // Factory presets deliberately preserve input/output, channel mode, oversampling and bypass.
+            for(const auto* id:{"input","output","channelMode","oversampling","bypass"})
+                if(!setParameter(browserExpected,id,uiProcessor.state.getRawParameterValue(id)->load()))
+                    return fail("Cannot match global parameter for browser audit");
+            browserExpected.setCurrentProgram(index);
+            if(!parameterStateMatches(uiProcessor,browserExpected))return fail("Factory browser parameter mismatch");
+        }
+        browser->onClick();clear->onClick();panel->setVisible(false);
+        std::cout<<"100 factory presets selected and compared through native browser\n";
         const auto reportFolder=juce::File::getCurrentWorkingDirectory().getChildFile("reports");
         if(reportFolder.createDirectory().failed())return fail("Cannot create UI report folder");
         // Render the actual custom menu drawing functions in every relevant state.

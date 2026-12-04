@@ -134,4 +134,6 @@ jobs:
             build/Testing/Temporary/LastTest.log
             reports/*.xml
             reports/*.txt
+            build/reports/*.png
+            build/Release/reports/*.png
           if-no-files-found: warn

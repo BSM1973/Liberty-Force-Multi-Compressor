@@ -82,6 +82,11 @@ int main() {
         if(!panel->isVisible()||!filter||!search||!list||!list->getModel())return fail("Preset browser did not open");
         filter->onClick();
         if(list->getModel()->getNumRows()!=100)return fail("Factory browser count incorrect");
+        auto* category=dynamic_cast<juce::ComboBox*>(panel->findChildWithID("force-preset-category"));
+        if(!category)return fail("Category selector missing");
+        for(int id=2;id<=11;++id){category->setSelectedId(id,juce::sendNotificationSync);if(list->getModel()->getNumRows()!=10)return fail("Factory category count incorrect");}
+        category->setSelectedId(1,juce::sendNotificationSync);
+        if(list->getModel()->getNumRows()!=100)return fail("Category reset failed");
         search->setText("zzzz-no-preset-zzzz",false);search->onTextChange();
         if(list->getModel()->getNumRows()!=0)return fail("Preset search empty state failed");
         search->setText(uiProcessor.getProgramName(0),false);search->onTextChange();
@@ -89,6 +94,43 @@ int main() {
         list->getModel()->returnKeyPressed(0);
         if(panel->isVisible()||uiProcessor.getCurrentProgram()!=0||!uiProcessor.hasFactoryPresetSelection())
             return fail("Preset browser load failed");
+        ForceMultiCompressorAudioProcessor expected;
+        expected.setCurrentProgram(0);
+        // Factory presets own the band parameters, not the global input/output trim.
+        const float threshold=expected.state.getRawParameterValue("band1_threshold")->load();
+        if(!setParameter(uiProcessor,"band1_threshold",threshold>-40.0f?-48.0f:-12.0f)
+           ||!setParameter(uiProcessor,"input",6.0f)||!setParameter(expected,"input",6.0f))
+            return fail("Cannot edit preset for reload test");
+        browser->onClick();search->setText(uiProcessor.getProgramName(0),false);search->onTextChange();
+        list->getModel()->returnKeyPressed(0);
+        if(!parameterStateMatches(uiProcessor,expected)||!parameterNear(uiProcessor,"input",6.0f))return fail("Preset reload or global trim preservation failed");
+        const auto reportFolder=juce::File::getCurrentWorkingDirectory().getChildFile("reports");
+        if(reportFolder.createDirectory().failed())return fail("Cannot create UI report folder");
+        const int widths[]={560,960,1152,1344};
+        for(int requested:widths){
+            const int width=std::min(requested,limits->getMaximumWidth());
+            const int height=std::min(juce::roundToInt(width*1366.0/2048.0),limits->getMaximumHeight());
+            editor->setBoundsConstrained({0,0,width,height});
+            browser->onClick();
+            if(!panel->isVisible()||!editor->getLocalBounds().contains(panel->getBounds()))return fail("Browser extends outside editor");
+            for(int i=0;i<panel->getNumChildComponents();++i){
+                auto* child=panel->getChildComponent(i);
+                if(child->isVisible()&&(child->getBounds().isEmpty()||!panel->getLocalBounds().contains(child->getBounds())))return fail("Browser child extends outside panel");
+                for(int j=i+1;j<panel->getNumChildComponents();++j){
+                    auto* other=panel->getChildComponent(j);
+                    if(child->isVisible()&&other->isVisible()&&child->getBounds().intersects(other->getBounds()))return fail("Browser controls overlap");
+                }
+            }
+            const auto snapshot=editor->createComponentSnapshot(editor->getLocalBounds(),true,1.0f);
+            if(!snapshot.isValid())return fail("Editor snapshot failed");
+            const auto png=reportFolder.getChildFile("force-browser-"+juce::String(requested)+".png");
+            if(png.existsAsFile()&&!png.deleteFile())return fail("Cannot replace previous snapshot");
+            juce::FileOutputStream stream(png);juce::PNGImageFormat format;
+            if(!stream.openedOk()||!format.writeImageToStream(snapshot,stream))return fail("Cannot write editor snapshot");
+            stream.flush();
+            std::cout<<"Browser snapshot "<<editor->getWidth()<<" x "<<editor->getHeight()<<'\n';
+            panel->setVisible(false);
+        }
         editor->setBoundsConstrained({0,0,limits->getMaximumWidth(),limits->getMaximumHeight()});
         if(editor->getWidth()>limits->getMaximumWidth()||editor->getHeight()>limits->getMaximumHeight()
            ||std::abs(editor->getHeight()-editor->getWidth()*1366.0/2048.0)>2.0)

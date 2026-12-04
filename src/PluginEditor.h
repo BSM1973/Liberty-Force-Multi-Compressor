@@ -11,6 +11,14 @@ public:
     void drawRotarySlider(juce::Graphics&,int,int,int,int,float,float,float,juce::Slider&) override;
     juce::Font getComboBoxFont(juce::ComboBox&) override;
     juce::Font getTextButtonFont(juce::TextButton&,int buttonHeight) override;
+    ForceLookAndFeel();
+    void drawComboBox(juce::Graphics&,int,int,bool,int,int,int,int,juce::ComboBox&) override;
+    void positionComboBoxText(juce::ComboBox&,juce::Label&) override;
+    juce::Font getPopupMenuFont() override;
+    void drawPopupMenuBackground(juce::Graphics&,int,int) override;
+    void drawPopupMenuItem(juce::Graphics&,const juce::Rectangle<int>&,bool,bool,bool,bool,bool,const juce::String&,const juce::String&,const juce::Drawable*,const juce::Colour*) override;
+    void getIdealPopupMenuItemSize(const juce::String&,bool,int,int&,int&) override;
+    void drawButtonBackground(juce::Graphics&,juce::Button&,const juce::Colour&,bool,bool) override;
 };
 
 class ResettableSlider final : public juce::Slider {

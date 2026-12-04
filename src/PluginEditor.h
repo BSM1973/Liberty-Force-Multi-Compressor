@@ -124,7 +124,7 @@ private:
     juce::Label browserTitle,browserCount,browserDetail;
     juce::TextEditor browserSearch;
     juce::ComboBox browserCategory;
-    juce::TextButton browserButton{"BROWSE"},browserClose{"CLOSE"},browserLoad{"LOAD"},browserStar{"FAVORITE"};
+    juce::TextButton browserButton{"BROWSE"},browserClose{"CLOSE"},browserLoad{"LOAD"},browserStar{"FAVORITE"},browserClear{"CLEAR"};
     std::array<juce::TextButton,4> browserFilters;
     int browserFilter=0;
     std::vector<int> browserRows;

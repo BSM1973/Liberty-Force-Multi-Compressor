@@ -111,6 +111,7 @@ int main() {
         {
             ForceLookAndFeel skin;
             juce::Image image(juce::Image::ARGB,340,220,true);
+            {
             juce::Graphics g(image);
             skin.drawPopupMenuBackground(g,340,220);
             skin.drawPopupMenuItem(g,{8,8,324,34},false,true,false,false,false,"Clean Digital","",nullptr,nullptr);
@@ -121,7 +122,19 @@ int main() {
             juce::ComboBox combo;
             combo.setSize(300,32);
             {juce::Graphics::ScopedSaveState save(g);g.setOrigin(20,174);skin.drawComboBox(g,300,32,false,0,0,0,0,combo);}
-            if(image.getPixelAt(20,55)==image.getPixelAt(20,20))return fail("Menu highlight not visually distinct");
+            } // Release the graphics context before reading pixels (deferred Windows rendering).
+            int distinct=0;
+            // Sample matching interior patches away from text, edges and the tick accent.
+            for(int y=15;y<35;++y)for(int x=240;x<300;++x){
+                const auto normal=image.getPixelAt(x,y);
+                const auto highlighted=image.getPixelAt(x,y+36);
+                const int difference=std::abs((int)normal.getRed()-(int)highlighted.getRed())
+                    +std::abs((int)normal.getGreen()-(int)highlighted.getGreen())
+                    +std::abs((int)normal.getBlue()-(int)highlighted.getBlue());
+                if(difference>=30)++distinct;
+            }
+            std::cout<<"Distinct menu highlight pixels: "<<distinct<<" / 1200\n";
+            if(distinct<1080)return fail("Menu highlight not visually distinct across interior patch");
             const auto png=reportFolder.getChildFile("force-premium-menu-states.png");
             if(png.existsAsFile()&&!png.deleteFile())return fail("Cannot replace menu snapshot");
             juce::FileOutputStream stream(png);juce::PNGImageFormat format;

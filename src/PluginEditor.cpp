@@ -129,7 +129,7 @@ ForceMultiCompressorAudioProcessorEditor::ForceMultiCompressorAudioProcessorEdit
     globalCombos[0].onChange=[this]{int target=static_cast<int>(globalCombos[1].getSelectedId())-1;const int choice=globalCombos[0].getSelectedId()-1;if(target<=0){for(int i=0;i<5;++i)setChoice(processor.state,bandPrefix(i)+"circuit",choice);}else if(target<=5)setChoice(processor.state,bandPrefix(target-1)+"circuit",choice);};
     const auto presetNames=force::factoryPresetNames();for(int i=0;i<100;++i)presetBox.addItem(presetNames[static_cast<size_t>(i)],i+1);presetBox.addItem("Custom settings",101);
     auto presetFolder=juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("Liberty Music Software").getChildFile("Force Multi Compressor").getChildFile("Presets");presetFolder.createDirectory();auto presetFiles=presetFolder.findChildFiles(juce::File::findFiles,false,"*.xml");presetFiles.sort();for(auto& file:presetFiles){const int id=200+static_cast<int>(userPresetFiles.size());userPresetFiles.push_back(file);presetBox.addItem(file.getFileNameWithoutExtension(),id);}
-    loadFavoriteState();const int initialPresetId=processor.hasFactoryPresetSelection()?processor.getCurrentProgram()+1:101;presetBox.setSelectedId(initialPresetId,juce::dontSendNotification);lastObservedProgram=processor.getCurrentProgram();lastObservedFactorySelection=processor.hasFactoryPresetSelection();refreshFavoriteButton();presetBox.onChange=[this]{const int id=presetBox.getSelectedId();if(id>0&&id<=100)processor.setCurrentProgram(id-1);else if(id==101)processor.clearFactoryPresetSelection();else if(id>=200&&static_cast<size_t>(id-200)<userPresetFiles.size()){processor.clearFactoryPresetSelection();if(auto xml=juce::XmlDocument::parse(userPresetFiles[static_cast<size_t>(id-200)]))if(xml->hasTagName(processor.state.state.getType()))processor.state.replaceState(juce::ValueTree::fromXml(*xml));}refreshFavoriteButton();repaint();};addChildComponent(presetBox);
+    loadFavoriteState();const int initialPresetId=processor.hasFactoryPresetSelection()?processor.getCurrentProgram()+1:101;presetBox.setSelectedId(initialPresetId,juce::dontSendNotification);lastObservedProgram=processor.getCurrentProgram();lastObservedFactorySelection=processor.hasFactoryPresetSelection();refreshFavoriteButton();presetBox.onChange=[this]{applyPresetId(presetBox.getSelectedId());};addChildComponent(presetBox);
     previousButton.onClick=[this]{int n=std::max(0,presetBox.getSelectedItemIndex()-1);presetBox.setSelectedItemIndex(n);};nextButton.onClick=[this]{int n=std::min(presetBox.getNumItems()-1,presetBox.getSelectedItemIndex()+1);presetBox.setSelectedItemIndex(n);};favoriteButton.onClick=[this]{const auto key=selectedPresetKey();if(key.isEmpty())return;if(favoriteKeys.contains(key))favoriteKeys.removeString(key);else favoriteKeys.add(key);saveFavoriteState();refreshFavoriteButton();};saveButton.onClick=[this]{auto* alert=new juce::AlertWindow("Enregistrer un preset","Choisis un nom pour ce preset.",juce::AlertWindow::NoIcon);alert->addTextEditor("presetName","Mon preset","Nom");alert->addButton("Enregistrer",1,juce::KeyPress(juce::KeyPress::returnKey));alert->addButton("Annuler",0,juce::KeyPress(juce::KeyPress::escapeKey));juce::Component::SafePointer<ForceMultiCompressorAudioProcessorEditor> safeThis(this);alert->enterModalState(true,juce::ModalCallbackFunction::create([safeThis,alert](int result){if(result==1&&safeThis!=nullptr)safeThis->saveUserPreset(alert->getTextEditorContents("presetName"));delete alert;}),false);};
     for(auto* b:{&previousButton,&nextButton,&favoriteButton,&saveButton})addAndMakeVisible(*b);
     browserButton.setComponentID("force-preset-browser");
@@ -401,13 +401,15 @@ void ForceMultiCompressorAudioProcessorEditor::refreshPresetBrowser(){
     const int oldRow=browserList.getSelectedRow();
     const int oldId=oldRow>=0&&oldRow<getNumRows()?browserRows[(size_t)oldRow]:presetBox.getSelectedId();
     browserRows.clear();
-    const auto query=browserSearch.getText().trim();
+    juce::StringArray tokens;tokens.addTokens(browserSearch.getText().trim()," \t","");tokens.removeEmptyStrings();
     for(int i=0;i<presetBox.getNumItems();++i){
         const int id=presetBox.getItemId(i);if(id==101)continue;
         if(browserFilter==1&&id>100)continue;
         if(browserFilter==2&&id<200)continue;
         if(browserFilter==3&&!favoriteKeys.contains(presetKeyForId(id)))continue;
-        if(query.isNotEmpty()&&!presetBox.getItemText(i).containsIgnoreCase(query))continue;
+        bool matches=true;const auto name=presetBox.getItemText(i);
+        for(const auto& token:tokens)if(!name.containsIgnoreCase(token)){matches=false;break;}
+        if(!matches)continue;
         browserRows.push_back(id);
     }
     for(int i=0;i<4;++i)browserFilters[(size_t)i].setToggleState(i==browserFilter,juce::dontSendNotification);
@@ -447,7 +449,26 @@ void ForceMultiCompressorAudioProcessorEditor::paintListBoxItem(int row,juce::Gr
 void ForceMultiCompressorAudioProcessorEditor::loadBrowserRow(int row){
     if(row<0||row>=getNumRows())return;
     const int id=browserRows[(size_t)row];
-    browserPanel.setVisible(false);presetBox.setSelectedId(id,juce::sendNotificationSync);refreshFavoriteButton();
+    if(applyPresetId(id))browserPanel.setVisible(false);
+}
+bool ForceMultiCompressorAudioProcessorEditor::applyPresetId(int id){
+    if(id>0&&id<=100)processor.setCurrentProgram(id-1);
+    else if(id==101)processor.clearFactoryPresetSelection();
+    else if(id>=200&&static_cast<size_t>(id-200)<userPresetFiles.size()){
+        const auto xml=juce::XmlDocument::parse(userPresetFiles[static_cast<size_t>(id-200)]);
+        if(!xml||!xml->hasTagName(processor.state.state.getType())){
+            browserDetail.setText("Cannot read preset file",juce::dontSendNotification);
+            presetBox.setSelectedId(processor.hasFactoryPresetSelection()?processor.getCurrentProgram()+1:101,juce::dontSendNotification);
+            refreshFavoriteButton();return false;
+        }
+        const auto restored=juce::ValueTree::fromXml(*xml);
+        if(!restored.isValid())return false;
+        processor.clearFactoryPresetSelection();processor.state.replaceState(restored);
+    }else return false;
+    presetBox.setSelectedId(id,juce::dontSendNotification);
+    lastObservedProgram=processor.getCurrentProgram();
+    lastObservedFactorySelection=processor.hasFactoryPresetSelection();
+    refreshFavoriteButton();repaint();return true;
 }
 void ForceMultiCompressorAudioProcessorEditor::listBoxItemDoubleClicked(int row,const juce::MouseEvent&){loadBrowserRow(row);}
 void ForceMultiCompressorAudioProcessorEditor::returnKeyPressed(int row){loadBrowserRow(row);}

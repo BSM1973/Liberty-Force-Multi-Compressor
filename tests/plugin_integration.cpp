@@ -89,6 +89,13 @@ int main() {
         list->getModel()->returnKeyPressed(0);
         if(panel->isVisible()||uiProcessor.getCurrentProgram()!=0||!uiProcessor.hasFactoryPresetSelection())
             return fail("Preset browser load failed");
+        ForceMultiCompressorAudioProcessor expected;
+        expected.setCurrentProgram(0);
+        const float initialInput=expected.state.getRawParameterValue("input")->load();
+        if(!setParameter(uiProcessor,"input",initialInput<5.0f?6.0f:-6.0f))return fail("Cannot edit preset for reload test");
+        browser->onClick();search->setText(uiProcessor.getProgramName(0),false);search->onTextChange();
+        list->getModel()->returnKeyPressed(0);
+        if(!parameterStateMatches(uiProcessor,expected))return fail("Reloading same preset did not restore its parameters");
         editor->setBoundsConstrained({0,0,limits->getMaximumWidth(),limits->getMaximumHeight()});
         if(editor->getWidth()>limits->getMaximumWidth()||editor->getHeight()>limits->getMaximumHeight()
            ||std::abs(editor->getHeight()-editor->getWidth()*1366.0/2048.0)>2.0)

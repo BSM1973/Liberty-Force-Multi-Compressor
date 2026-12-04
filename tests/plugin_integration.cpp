@@ -135,10 +135,31 @@ int main() {
         const bool original=star->getToggleState();
         star->onClick();
         if(star->getToggleState()==original)return fail("Favorite toggle did not change");
+        // Verify a fresh instance reads the saved favorite from disk, rather than sharing UI state.
+        const auto readFavoriteInFreshEditor=[&](){
+            ForceMultiCompressorAudioProcessor freshProcessor;
+            freshProcessor.setCurrentProgram(0);
+            std::unique_ptr<juce::AudioProcessorEditor> fresh(freshProcessor.createEditorIfNeeded());
+            auto* open=dynamic_cast<juce::TextButton*>(fresh->findChildWithID("force-preset-browser"));
+            auto* freshPanel=fresh->findChildWithID("force-preset-panel");
+            if(!open||!freshPanel)return -1;
+            open->onClick();
+            auto* freshFilter=dynamic_cast<juce::TextButton*>(freshPanel->findChildWithID("force-preset-filter-1"));
+            auto* freshSearch=dynamic_cast<juce::TextEditor*>(freshPanel->findChildWithID("force-preset-search"));
+            auto* freshStar=dynamic_cast<juce::TextButton*>(freshPanel->findChildWithID("force-preset-favorite"));
+            if(!freshFilter||!freshSearch||!freshStar)return -1;
+            freshFilter->onClick();freshSearch->setText(freshProcessor.getProgramName(0),false);freshSearch->onTextChange();
+            return freshStar->getToggleState()?1:0;
+        };
+        const int persisted=readFavoriteInFreshEditor();
         favorites->onClick();
         if(list->getModel()->getNumRows()!=(original?0:1))return fail("Favorite filter failed");
         filter->onClick();star->onClick();
         if(star->getToggleState()!=original)return fail("Favorite restoration failed");
+        const int restoredFavorite=readFavoriteInFreshEditor();
+        if(persisted!=(original?0:1)||restoredFavorite!=(original?1:0))
+            return fail("Favorite persistence across editor recreation failed");
+        std::cout<<"Favorite persistence and restoration qualified\n";
         category->setSelectedId(2,juce::sendNotificationSync);
         user->onClick();
         if(category->getSelectedId()!=1)return fail("User filter retains a factory-only category");
@@ -186,6 +207,40 @@ int main() {
         prev->onClick();
         if(uiProcessor.getCurrentProgram()!=99||!uiProcessor.hasFactoryPresetSelection())return fail("Navigation back to factory failed");
         browser->onClick();filter->onClick();search->setText("",false);search->onTextChange();panel->setVisible(false);
+        // Verify actual menu controls and their processor connections in a separate editor.
+        {
+            ForceMultiCompressorAudioProcessor menuProcessor;
+            std::unique_ptr<juce::AudioProcessorEditor> menuEditor(menuProcessor.createEditorIfNeeded());
+            std::array<juce::ComboBox*,6> menus{};
+            for(int i=0;i<6;++i){
+                menus[(size_t)i]=dynamic_cast<juce::ComboBox*>(menuEditor->findChildWithID("force-global-menu-"+juce::String(i)));
+                if(!menus[(size_t)i]||menus[(size_t)i]->getBounds().isEmpty())return fail("Global menu missing");
+            }
+            menus[1]->setSelectedId(1,juce::sendNotificationSync);
+            for(int choice=1;choice<=6;++choice){
+                menus[0]->setSelectedId(choice,juce::sendNotificationSync);
+                for(int band=1;band<=5;++band)
+                    if(!parameterNear(menuProcessor,"band"+juce::String(band)+"_circuit",(float)(choice-1)))
+                        return fail("Global circuit menu failed to reach all bands");
+            }
+            for(int band=1;band<=5;++band){
+                menus[1]->setSelectedId(band+1,juce::sendNotificationSync);
+                const int nextChoice=menus[0]->getSelectedId()==1?2:1;
+                std::array<float,5> before{};
+                for(int n=1;n<=5;++n)before[(size_t)(n-1)]=menuProcessor.state.getRawParameterValue("band"+juce::String(n)+"_circuit")->load();
+                menus[0]->setSelectedId(nextChoice,juce::sendNotificationSync);
+                for(int n=1;n<=5;++n)if(!parameterNear(menuProcessor,"band"+juce::String(n)+"_circuit",n==band?(float)(nextChoice-1):before[(size_t)(n-1)]))
+                    return fail("Targeted circuit menu changed wrong band");
+            }
+            const char* ids[]={"bands","slope","channelMode","oversampling"};
+            for(int m=2;m<6;++m){
+                for(int choice=1;choice<=menus[(size_t)m]->getNumItems();++choice){
+                    menus[(size_t)m]->setSelectedId(choice,juce::sendNotificationSync);
+                    if(!parameterNear(menuProcessor,ids[m-2],(float)(choice-1)))return fail("Global menu parameter attachment failed");
+                }
+            }
+            std::cout<<"Six global menus and targeted circuit routing qualified\n";
+        }
         // Exercise all factory presets through the actual editor browser, in category and search mode.
         ForceMultiCompressorAudioProcessor browserExpected;
         for(int index=0;index<100;++index){

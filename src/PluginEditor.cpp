@@ -34,7 +34,65 @@ float frequencyX(float hz,float x,float width){const float t=std::log(std::clamp
 juce::String levelText(float linear){if(linear<1.0e-6f)return "-INF";return juce::String(20.0f*std::log10(linear),1);}
 }
 
-juce::Font ForceLookAndFeel::getComboBoxFont(juce::ComboBox& box){return interfaceFont(std::clamp(static_cast<float>(box.getHeight())*.34f,10.0f,16.0f));}
+ForceLookAndFeel::ForceLookAndFeel(){
+    setColour(juce::ComboBox::backgroundColourId,juce::Colour(0xff252e32));
+    setColour(juce::ComboBox::textColourId,ink);
+    setColour(juce::ComboBox::outlineColourId,edge);
+    setColour(juce::PopupMenu::backgroundColourId,juce::Colour(0xff20282c));
+    setColour(juce::PopupMenu::textColourId,ink);
+    setColour(juce::PopupMenu::highlightedBackgroundColourId,juce::Colour(0xff354b4a));
+    setColour(juce::PopupMenu::highlightedTextColourId,juce::Colour(0xffe6f4f1));
+    setColour(juce::TextButton::buttonColourId,juce::Colour(0xff414d52));
+    setColour(juce::TextButton::textColourOffId,ink);
+    setColour(juce::TextButton::textColourOnId,juce::Colour(0xffe8f7f4));
+    setColour(juce::TextEditor::backgroundColourId,juce::Colour(0xff192125));
+    setColour(juce::TextEditor::textColourId,ink);
+    setColour(juce::TextEditor::outlineColourId,edge);
+    setColour(juce::TextEditor::focusedOutlineColourId,accents[0]);
+    setColour(juce::ListBox::backgroundColourId,juce::Colour(0xff20282c));
+}
+juce::Font ForceLookAndFeel::getComboBoxFont(juce::ComboBox& box){return interfaceFont(std::clamp(static_cast<float>(box.getHeight())*.55f,9.0f,15.0f));}
+void ForceLookAndFeel::drawComboBox(juce::Graphics& g,int w,int h,bool down,int,int,int,int,juce::ComboBox& box){
+    if(w<2||h<2)return;
+    const auto r=juce::Rectangle<float>(0,0,(float)w,(float)h).reduced(.75f);
+    const auto base=juce::Colour(0xff252e32);
+    juce::ColourGradient gradient(base.brighter(down?.18f:.10f),0,0,base.darker(.14f),0,(float)h,false);
+    g.setGradientFill(gradient);g.fillRoundedRectangle(r,4.0f);
+    g.setColour(box.isPopupActive()||box.hasKeyboardFocus(true)?accents[0]:edge.withAlpha(.8f));g.drawRoundedRectangle(r,4.0f,1.0f);
+    const float x=w-std::min(12.0f,h*.38f),y=h*.49f,d=std::min(4.0f,h*.19f);
+    juce::Path chevron;chevron.startNewSubPath(x-d,y-d*.5f);chevron.lineTo(x,y+d*.5f);chevron.lineTo(x+d,y-d*.5f);
+    g.setColour(accents[0]);g.strokePath(chevron,juce::PathStrokeType(1.4f,juce::PathStrokeType::curved,juce::PathStrokeType::rounded));
+}
+void ForceLookAndFeel::positionComboBoxText(juce::ComboBox& b,juce::Label& l){
+    l.setBounds(5,1,std::max(0,b.getWidth()-std::min(24,b.getHeight()+5)),std::max(0,b.getHeight()-2));
+    l.setFont(getComboBoxFont(b));l.setJustificationType(juce::Justification::centredLeft);
+}
+juce::Font ForceLookAndFeel::getPopupMenuFont(){return interfaceFont(14.0f);}
+void ForceLookAndFeel::getIdealPopupMenuItemSize(const juce::String& text,bool separator,int standard,int& width,int& height){
+    height=separator?8:std::max(30,standard);
+    width=separator?80:std::max(160,getPopupMenuFont().getStringWidth(text)+58);
+}
+void ForceLookAndFeel::drawPopupMenuBackground(juce::Graphics& g,int w,int h){
+    g.fillAll(juce::Colour(0xff20282c));g.setColour(edge);g.drawRect(0,0,w,h,1);
+}
+void ForceLookAndFeel::drawPopupMenuItem(juce::Graphics& g,const juce::Rectangle<int>& area,bool separator,bool active,bool highlighted,bool ticked,bool submenu,const juce::String& text,const juce::String& shortcut,const juce::Drawable* icon,const juce::Colour* textColour){
+    auto r=area.reduced(5,2);
+    if(separator){g.setColour(edge.withAlpha(.5f));g.drawHorizontalLine(area.getCentreY(),(float)r.getX()+6,(float)r.getRight()-6);return;}
+    if(active&&highlighted){g.setColour(juce::Colour(0xff354b4a));g.fillRoundedRectangle(r.toFloat(),4);}
+    if(ticked){g.setColour(accents[0]);g.fillRoundedRectangle(juce::Rectangle<float>((float)r.getX()+3,(float)r.getY()+4,3.0f,(float)std::max(1,r.getHeight()-8)),1.5f);}
+    const auto fg=(textColour!=nullptr?*textColour:(ticked?accents[0]:ink)).withMultipliedAlpha(active?1.0f:.42f);
+    auto label=r.reduced(15,0);if(icon!=nullptr){auto iconBounds=label.removeFromLeft(18);icon->drawWithin(g,iconBounds.toFloat(),juce::RectanglePlacement::centred,active?1.0f:.4f);label.removeFromLeft(5);}
+    if(submenu){auto a=label.removeFromRight(12);juce::Path p;p.startNewSubPath((float)a.getX()+3,(float)a.getCentreY()-4);p.lineTo((float)a.getX()+7,(float)a.getCentreY());p.lineTo((float)a.getX()+3,(float)a.getCentreY()+4);g.setColour(fg);g.strokePath(p,juce::PathStrokeType(1.2f));}
+    if(shortcut.isNotEmpty()){auto k=label.removeFromRight(std::min(label.getWidth()/2,getPopupMenuFont().getStringWidth(shortcut)+12));g.setFont(interfaceFont(11));g.setColour(muted);g.drawFittedText(shortcut,k,juce::Justification::centredRight,1);}
+    g.setColour(fg);g.setFont(interfaceFont(14,ticked?juce::Font::bold:juce::Font::plain));g.drawFittedText(text,label,juce::Justification::centredLeft,1);
+}
+void ForceLookAndFeel::drawButtonBackground(juce::Graphics& g,juce::Button& b,const juce::Colour& supplied,bool over,bool down){
+    auto r=b.getLocalBounds().toFloat().reduced(.75f);if(r.isEmpty())return;
+    auto colour=b.getToggleState()?juce::Colour(0xff354b4a):supplied;
+    if(over)colour=colour.brighter(.13f);if(down)colour=colour.darker(.14f);if(!b.isEnabled())colour=colour.withMultipliedAlpha(.5f);
+    juce::ColourGradient fill(colour.brighter(.08f),0,r.getY(),colour.darker(.18f),0,r.getBottom(),false);
+    g.setGradientFill(fill);g.fillRoundedRectangle(r,4);g.setColour(b.getToggleState()?accents[0]:edge.withAlpha(.7f));g.drawRoundedRectangle(r,4,1);
+}
 juce::Font ForceLookAndFeel::getTextButtonFont(juce::TextButton&,int buttonHeight){return interfaceFont(std::clamp(buttonHeight*.32f,10.0f,16.0f),juce::Font::bold);}
 
 void ForceLookAndFeel::drawRotarySlider(juce::Graphics& g,int x,int y,int w,int h,float pos,float start,float end,juce::Slider& slider){
@@ -50,7 +108,7 @@ ForceMultiCompressorAudioProcessorEditor::ForceMultiCompressorAudioProcessorEdit
     inputSpectrumDb.fill(-72.0f);outputSpectrumDb.fill(-72.0f);
     setLookAndFeel(&look);const auto initialSize=initialEditorSize(),maximumSize=maximumEditorSize();setResizable(true,true);getConstrainer()->setSizeLimits(std::min(560,initialSize.x),std::min(373,initialSize.y),maximumSize.x,maximumSize.y);getConstrainer()->setFixedAspectRatio(2048.0/1366.0);
     addAndMakeVisible(graph);
-    addLabel(versionLabel,"MK I / 1.3",14,true,juce::Justification::centredRight);addLabel(brandLabel,"LIBERTY",35,true);addLabel(titleLabel,"FORCE  MULTI COMPRESSOR",37,false);addLabel(subtitleLabel,"MULTIBAND DYNAMICS PROCESSOR",14,true);addLabel(sectionLabel,"FREQUENCY & DYNAMICS",18,true);addLabel(sectionNote,"COMPLEMENTARY CROSSOVERS",14,true);addLabel(phaseLabel,"MINIMUM PHASE | NO LOOKAHEAD",12,true);addLabel(masterLabel,"MASTER",18,true);addLabel(masterNote,"SIGNAL MANAGEMENT",11,true);addLabel(footerLeft,"LIBERTY ENGINE | STEREO DYNAMICS",12,true);addLabel(footerCenter,"SHIFT + DRAG: FINE   /   DOUBLE-CLICK: VALUE   /   CTRL / CMD + CLICK: RESET",12,true,juce::Justification::centred);addLabel(footerRight,"FORCE SERIES",12,true,juce::Justification::centredRight);addLabel(circuitLabel,"CIRCUIT",15,true,juce::Justification::centredRight);addLabel(bandsLabel,"BANDS",15,true,juce::Justification::centredRight);addLabel(slopeLabel,"SLOPE",15,true,juce::Justification::centredRight);addLabel(presetCaption,"PRESET",13,true);
+    addLabel(versionLabel,"MK I / 1.5",14,true,juce::Justification::centredRight);addLabel(brandLabel,"LIBERTY",35,true);addLabel(titleLabel,"FORCE  MULTI COMPRESSOR",37,false);addLabel(subtitleLabel,"MULTIBAND DYNAMICS PROCESSOR",14,true);addLabel(sectionLabel,"FREQUENCY & DYNAMICS",18,true);addLabel(sectionNote,"COMPLEMENTARY CROSSOVERS",14,true);addLabel(phaseLabel,"MINIMUM PHASE | NO LOOKAHEAD",12,true);addLabel(masterLabel,"MASTER",18,true);addLabel(masterNote,"SIGNAL MANAGEMENT",11,true);addLabel(footerLeft,"LIBERTY ENGINE | STEREO DYNAMICS",12,true);addLabel(footerCenter,"SHIFT + DRAG: FINE   /   DOUBLE-CLICK: VALUE   /   CTRL / CMD + CLICK: RESET",12,true,juce::Justification::centred);addLabel(footerRight,"FORCE SERIES",12,true,juce::Justification::centredRight);addLabel(circuitLabel,"CIRCUIT",15,true,juce::Justification::centredRight);addLabel(bandsLabel,"BANDS",15,true,juce::Justification::centredRight);addLabel(slopeLabel,"SLOPE",15,true,juce::Justification::centredRight);addLabel(presetCaption,"PRESET",13,true);
     for(int i=0;i<5;++i){
         addLabel(bandTitles[static_cast<size_t>(i)],"0"+juce::String(i+1)+"  "+juce::String(i==0?"LOW":i==1?"LOW MID":i==2?"HIGH MID":i==3?"HIGH":"AIR"),16,true);
         addLabel(bandAlgorithms[static_cast<size_t>(i)],"GLOBAL",10,true);
@@ -71,11 +129,47 @@ ForceMultiCompressorAudioProcessorEditor::ForceMultiCompressorAudioProcessorEdit
     globalCombos[0].onChange=[this]{int target=static_cast<int>(globalCombos[1].getSelectedId())-1;const int choice=globalCombos[0].getSelectedId()-1;if(target<=0){for(int i=0;i<5;++i)setChoice(processor.state,bandPrefix(i)+"circuit",choice);}else if(target<=5)setChoice(processor.state,bandPrefix(target-1)+"circuit",choice);};
     const auto presetNames=force::factoryPresetNames();for(int i=0;i<100;++i)presetBox.addItem(presetNames[static_cast<size_t>(i)],i+1);presetBox.addItem("Custom settings",101);
     auto presetFolder=juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("Liberty Music Software").getChildFile("Force Multi Compressor").getChildFile("Presets");presetFolder.createDirectory();auto presetFiles=presetFolder.findChildFiles(juce::File::findFiles,false,"*.xml");presetFiles.sort();for(auto& file:presetFiles){const int id=200+static_cast<int>(userPresetFiles.size());userPresetFiles.push_back(file);presetBox.addItem(file.getFileNameWithoutExtension(),id);}
-    loadFavoriteState();const int initialPresetId=processor.hasFactoryPresetSelection()?processor.getCurrentProgram()+1:101;presetBox.setSelectedId(initialPresetId,juce::dontSendNotification);lastObservedProgram=processor.getCurrentProgram();lastObservedFactorySelection=processor.hasFactoryPresetSelection();refreshFavoriteButton();presetBox.onChange=[this]{const int id=presetBox.getSelectedId();if(id>0&&id<=100)processor.setCurrentProgram(id-1);else if(id==101)processor.clearFactoryPresetSelection();else if(id>=200&&static_cast<size_t>(id-200)<userPresetFiles.size()){processor.clearFactoryPresetSelection();if(auto xml=juce::XmlDocument::parse(userPresetFiles[static_cast<size_t>(id-200)]))if(xml->hasTagName(processor.state.state.getType()))processor.state.replaceState(juce::ValueTree::fromXml(*xml));}refreshFavoriteButton();repaint();};addAndMakeVisible(presetBox);
+    loadFavoriteState();const int initialPresetId=processor.hasFactoryPresetSelection()?processor.getCurrentProgram()+1:101;presetBox.setSelectedId(initialPresetId,juce::dontSendNotification);lastObservedProgram=processor.getCurrentProgram();lastObservedFactorySelection=processor.hasFactoryPresetSelection();refreshFavoriteButton();presetBox.onChange=[this]{const int id=presetBox.getSelectedId();if(id>0&&id<=100)processor.setCurrentProgram(id-1);else if(id==101)processor.clearFactoryPresetSelection();else if(id>=200&&static_cast<size_t>(id-200)<userPresetFiles.size()){processor.clearFactoryPresetSelection();if(auto xml=juce::XmlDocument::parse(userPresetFiles[static_cast<size_t>(id-200)]))if(xml->hasTagName(processor.state.state.getType()))processor.state.replaceState(juce::ValueTree::fromXml(*xml));}refreshFavoriteButton();repaint();};addChildComponent(presetBox);
     previousButton.onClick=[this]{int n=std::max(0,presetBox.getSelectedItemIndex()-1);presetBox.setSelectedItemIndex(n);};nextButton.onClick=[this]{int n=std::min(presetBox.getNumItems()-1,presetBox.getSelectedItemIndex()+1);presetBox.setSelectedItemIndex(n);};favoriteButton.onClick=[this]{const auto key=selectedPresetKey();if(key.isEmpty())return;if(favoriteKeys.contains(key))favoriteKeys.removeString(key);else favoriteKeys.add(key);saveFavoriteState();refreshFavoriteButton();};saveButton.onClick=[this]{auto* alert=new juce::AlertWindow("Enregistrer un preset","Choisis un nom pour ce preset.",juce::AlertWindow::NoIcon);alert->addTextEditor("presetName","Mon preset","Nom");alert->addButton("Enregistrer",1,juce::KeyPress(juce::KeyPress::returnKey));alert->addButton("Annuler",0,juce::KeyPress(juce::KeyPress::escapeKey));juce::Component::SafePointer<ForceMultiCompressorAudioProcessorEditor> safeThis(this);alert->enterModalState(true,juce::ModalCallbackFunction::create([safeThis,alert](int result){if(result==1&&safeThis!=nullptr)safeThis->saveUserPreset(alert->getTextEditorContents("presetName"));delete alert;}),false);};
     for(auto* b:{&previousButton,&nextButton,&favoriteButton,&saveButton})addAndMakeVisible(*b);
+    browserButton.setComponentID("force-preset-browser");
+    browserButton.setTooltip("Open the searchable preset library");
+    browserButton.onClick=[this]{openPresetBrowser();};
+    addAndMakeVisible(browserButton);
+    addChildComponent(browserPanel);
+    browserPanel.setComponentID("force-preset-panel");
+    browserTitle.setText("PRESET LIBRARY",juce::dontSendNotification);
+    browserTitle.setFont(interfaceFont(19,juce::Font::bold));browserTitle.setColour(juce::Label::textColourId,ink);
+    browserCount.setFont(interfaceFont(11));browserCount.setColour(juce::Label::textColourId,muted);
+    browserCount.setJustificationType(juce::Justification::centredRight);
+    browserDetail.setFont(interfaceFont(12));browserDetail.setColour(juce::Label::textColourId,ink);
+    browserSearch.setComponentID("force-preset-search");
+    browserSearch.setTextToShowWhenEmpty("Search presets...",muted);browserSearch.setFont(interfaceFont(14));
+    browserSearch.onTextChange=[this]{refreshPresetBrowser();};
+    browserSearch.onReturnKey=[this]{loadBrowserRow(browserList.getSelectedRow());};
+    browserSearch.onEscapeKey=[this]{browserPanel.setVisible(false);};
+    browserClose.onClick=[this]{browserPanel.setVisible(false);};
+    browserLoad.onClick=[this]{loadBrowserRow(browserList.getSelectedRow());};
+    browserStar.onClick=[this]{
+        const int row=browserList.getSelectedRow();if(row<0||row>=getNumRows())return;
+        const auto key=presetKeyForId(browserRows[(size_t)row]);if(key.isEmpty())return;
+        if(favoriteKeys.contains(key))favoriteKeys.removeString(key);else favoriteKeys.add(key);
+        saveFavoriteState();refreshFavoriteButton();
+    };
+    const char* filterNames[]={"ALL","FACTORY","USER","FAVORITES"};
+    for(int i=0;i<4;++i){
+        auto& button=browserFilters[(size_t)i];button.setButtonText(filterNames[i]);
+        button.setComponentID(juce::String("force-preset-filter-")+juce::String(i));
+        button.onClick=[this,i]{browserFilter=i;refreshPresetBrowser();};
+        browserPanel.addAndMakeVisible(button);
+    }
+    browserList.setComponentID("force-preset-list");
+    browserList.setModel(this);browserList.setRowHeight(32);browserList.setMultipleSelectionEnabled(false);
+    for(auto* child:std::array<juce::Component*,8>{&browserTitle,&browserCount,&browserDetail,&browserSearch,&browserClose,&browserLoad,&browserStar,&browserList})browserPanel.addAndMakeVisible(child);
+    browserPanel.setVisible(false);
+    refreshFavoriteButton();
     bypassButton.setClickingTogglesState(true);addAndMakeVisible(bypassButton);bypassAttachment=std::make_unique<ButtonAttachment>(processor.state,"bypass",bypassButton);addLabel(legendLabel,"INPUT -- OUTPUT      LIVE SPECTRUM",12,true);
-    const juce::String headerText[]={"UNDO","REDO","?"};for(int i=0;i<3;++i){headerButtons[static_cast<size_t>(i)].setButtonText(headerText[i]);headerButtons[static_cast<size_t>(i)].setEnabled(i==2);headerButtons[static_cast<size_t>(i)].setTooltip(i==0?"Undo the last plug-in edit":i==1?"Redo the last undone plug-in edit":"About Force Multi Compressor");if(i==0)headerButtons[0].onClick=[this]{undoLastEdit();};else if(i==1)headerButtons[1].onClick=[this]{redoLastEdit();};else headerButtons[2].onClick=[this]{const auto target=initialEditorSize(),limit=maximumEditorSize();const auto dims=[](int w,int h){return juce::String(w)+" x "+juce::String(h);};juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon,"Force Multi Compressor - MK I / 1.3",juce::String("Liberty Music Software - multiband dynamics processor\nCurrent editor: ")+dims(getWidth(),getHeight())+"\nInitial target: "+dims(target.x,target.y)+"\nScreen limit: "+dims(limit.x,limit.y));};addAndMakeVisible(headerButtons[static_cast<size_t>(i)]);}
+    const juce::String headerText[]={"UNDO","REDO","?"};for(int i=0;i<3;++i){headerButtons[static_cast<size_t>(i)].setButtonText(headerText[i]);headerButtons[static_cast<size_t>(i)].setEnabled(i==2);headerButtons[static_cast<size_t>(i)].setTooltip(i==0?"Undo the last plug-in edit":i==1?"Redo the last undone plug-in edit":"About Force Multi Compressor");if(i==0)headerButtons[0].onClick=[this]{undoLastEdit();};else if(i==1)headerButtons[1].onClick=[this]{redoLastEdit();};else headerButtons[2].onClick=[this]{const auto target=initialEditorSize(),limit=maximumEditorSize();const auto dims=[](int w,int h){return juce::String(w)+" x "+juce::String(h);};juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon,"Force Multi Compressor - MK I / 1.5",juce::String("Liberty Music Software - multiband dynamics processor\nCurrent editor: ")+dims(getWidth(),getHeight())+"\nInitial target: "+dims(target.x,target.y)+"\nScreen limit: "+dims(limit.x,limit.y));};addAndMakeVisible(headerButtons[static_cast<size_t>(i)]);}
     addAndMakeVisible(sizeButton);
     sizeButton.setTooltip("Set window size; resize is limited to the current display");
     sizeButton.onClick=[this]{
@@ -109,7 +203,7 @@ ForceMultiCompressorAudioProcessorEditor::ForceMultiCompressorAudioProcessorEdit
     startTimerHz(30);
 }
 
-ForceMultiCompressorAudioProcessorEditor::~ForceMultiCompressorAudioProcessorEditor(){setLookAndFeel(nullptr);}
+ForceMultiCompressorAudioProcessorEditor::~ForceMultiCompressorAudioProcessorEditor(){browserList.setModel(nullptr);setLookAndFeel(nullptr);}
 void ForceMultiCompressorAudioProcessorEditor::addLabel(juce::Label& l,const juce::String& t,float size,bool bold,juce::Justification j){l.getProperties().set("forceBaseFontSize",size);l.setText(t,juce::dontSendNotification);l.setJustificationType(j);l.setColour(juce::Label::textColourId,ink);l.setFont(interfaceFont(size,bold?juce::Font::bold:juce::Font::plain));l.setInterceptsMouseClicks(false,false);addAndMakeVisible(l);}
 void ForceMultiCompressorAudioProcessorEditor::attachKnob(juce::Slider& s,juce::Label& value,const juce::String& id,const juce::String& unit,float lo,float hi,float def,int decimals){juce::ignoreUnused(id,unit,lo,hi,def,decimals);addAndMakeVisible(s);addAndMakeVisible(value);}
 
@@ -151,7 +245,7 @@ void ForceMultiCompressorAudioProcessorEditor::resized(){
         }
     auto set=[&](juce::Component& c,float x,float y,float w,float h){c.setBounds(juce::roundToInt(x*sx),juce::roundToInt(y*sy),juce::roundToInt(w*sx),juce::roundToInt(h*sy));};
     set(versionLabel,1900,62,112,22);set(sizeButton,1470,52,180,47);set(titleLabel,476,34,710,52);set(subtitleLabel,476,94,690,27);set(footerLeft,63,1343,420,18);set(footerCenter,600,1343,880,18);set(footerRight,1805,1343,190,18);set(phaseLabel,1760,657,240,20);for(int i=0;i<3;++i)set(headerButtons[static_cast<size_t>(i)],1700+i*62,52,48,47);
-    set(previousButton,43,175,48,55);set(presetCaption,107,178,70,26);set(presetBox,184,175,330,55);set(nextButton,514,175,46,55);set(favoriteButton,560,175,48,55);set(saveButton,608,175,106,55);
+    set(previousButton,43,175,52,55);set(presetCaption,110,178,72,26);set(browserButton,184,175,520,55);set(nextButton,712,175,52,55);set(favoriteButton,772,175,82,55);set(saveButton,862,175,126,55);layoutPresetBrowser();
     set(circuitLabel,1334,183,100,33);set(globalCombos[0],1444,187,198,30);set(globalCombos[1],1657,187,198,30);set(bypassButton,1886,174,128,56);
     set(sectionLabel,103,263,300,32);set(sectionNote,424,265,420,28);set(bandsLabel,1529,263,83,32);set(globalCombos[2],1622,261,64,35);set(removeBandButton,1695,261,40,36);set(addBandButton,1744,261,40,36);set(slopeLabel,1800,263,78,32);set(globalCombos[3],1887,261,126,35);
     set(graph,43,303,1970,333);set(legendLabel,1590,307,390,25);
@@ -276,7 +370,9 @@ juce::File ForceMultiCompressorAudioProcessorEditor::favoriteStateFile() const{
     return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("Liberty Music Software").getChildFile("Force Multi Compressor").getChildFile("Presets").getChildFile("Favorites.txt");
 }
 juce::String ForceMultiCompressorAudioProcessorEditor::selectedPresetKey() const{
-    const int id=presetBox.getSelectedId();
+    return presetKeyForId(presetBox.getSelectedId());
+}
+juce::String ForceMultiCompressorAudioProcessorEditor::presetKeyForId(int id) const{
     if(id>0&&id<=100)return "factory:"+juce::String(id-1);
     if(id==101)return "custom";
     if(id>=200&&static_cast<size_t>(id-200)<userPresetFiles.size())return "user:"+userPresetFiles[static_cast<size_t>(id-200)].getFileName();
@@ -291,7 +387,81 @@ void ForceMultiCompressorAudioProcessorEditor::saveFavoriteState() const{
 }
 void ForceMultiCompressorAudioProcessorEditor::refreshFavoriteButton(){
     const auto key=selectedPresetKey();favorite=!key.isEmpty()&&favoriteKeys.contains(key);favoriteButton.setButtonText(favorite?"FAV*":"FAV");favoriteButton.setEnabled(key.isNotEmpty());
+    browserButton.setButtonText(juce::String("PRESET  /  ")+presetBox.getText());
+    if(browserPanel.isVisible())refreshPresetBrowser();
 }
+
+juce::String ForceMultiCompressorAudioProcessorEditor::presetNameForId(int id) const{for(int i=0;i<presetBox.getNumItems();++i)if(presetBox.getItemId(i)==id)return presetBox.getItemText(i);return {};}
+void ForceMultiCompressorAudioProcessorEditor::openPresetBrowser(){
+    browserPanel.setVisible(true);browserPanel.toFront(false);
+    refreshPresetBrowser();if(browserPanel.isShowing())browserSearch.grabKeyboardFocus();
+}
+int ForceMultiCompressorAudioProcessorEditor::getNumRows(){return (int)browserRows.size();}
+void ForceMultiCompressorAudioProcessorEditor::refreshPresetBrowser(){
+    const int oldRow=browserList.getSelectedRow();
+    const int oldId=oldRow>=0&&oldRow<getNumRows()?browserRows[(size_t)oldRow]:presetBox.getSelectedId();
+    browserRows.clear();
+    const auto query=browserSearch.getText().trim();
+    for(int i=0;i<presetBox.getNumItems();++i){
+        const int id=presetBox.getItemId(i);if(id==101)continue;
+        if(browserFilter==1&&id>100)continue;
+        if(browserFilter==2&&id<200)continue;
+        if(browserFilter==3&&!favoriteKeys.contains(presetKeyForId(id)))continue;
+        if(query.isNotEmpty()&&!presetBox.getItemText(i).containsIgnoreCase(query))continue;
+        browserRows.push_back(id);
+    }
+    for(int i=0;i<4;++i)browserFilters[(size_t)i].setToggleState(i==browserFilter,juce::dontSendNotification);
+    browserList.updateContent();
+    browserList.deselectAllRows();
+    if(!browserRows.empty()){
+        const auto it=std::find(browserRows.begin(),browserRows.end(),oldId);
+        browserList.selectRow(it==browserRows.end()?0:(int)std::distance(browserRows.begin(),it));
+    }
+    browserCount.setText(juce::String(getNumRows())+" PRESETS",juce::dontSendNotification);
+    selectedRowsChanged(browserList.getSelectedRow());browserList.repaint();
+}
+void ForceMultiCompressorAudioProcessorEditor::selectedRowsChanged(int row){
+    const bool valid=row>=0&&row<getNumRows();
+    browserLoad.setEnabled(valid);browserStar.setEnabled(valid);
+    if(!valid){browserDetail.setText("No matching presets",juce::dontSendNotification);browserStar.setButtonText("FAVORITE");return;}
+    const int id=browserRows[(size_t)row];
+    browserDetail.setText(presetNameForId(id)+(id<=100?"  /  FACTORY":"  /  USER"),juce::dontSendNotification);
+    browserStar.setButtonText(favoriteKeys.contains(presetKeyForId(id))?"REMOVE FAV":"ADD FAV");
+}
+void ForceMultiCompressorAudioProcessorEditor::paintListBoxItem(int row,juce::Graphics& g,int width,int height,bool selected){
+    if(row<0||row>=getNumRows())return;
+    const int id=browserRows[(size_t)row];
+    auto r=juce::Rectangle<int>(0,0,width,height).reduced(4,2);
+    g.setColour(selected?juce::Colour(0xff354b4a):(row%2?juce::Colour(0xff263136):juce::Colour(0xff20282c)));
+    g.fillRoundedRectangle(r.toFloat(),4);
+    if(selected){g.setColour(accents[0]);g.fillRoundedRectangle(r.removeFromLeft(3).toFloat().reduced(0,4),1.5f);}
+    r.reduce(9,0);
+    auto type=r.removeFromRight(std::min(76,r.getWidth()/3));
+    g.setColour(muted);g.setFont(interfaceFont(10,juce::Font::bold));
+    g.drawFittedText(id<=100?"FACTORY":"USER",type,juce::Justification::centredRight,1);
+    auto badge=r.removeFromRight(std::min(28,r.getWidth()/4));
+    if(favoriteKeys.contains(presetKeyForId(id))){g.setColour(accents[0]);g.drawFittedText("FAV",badge,juce::Justification::centred,1);}
+    g.setColour(selected?juce::Colour(0xffe6f4f1):ink);g.setFont(interfaceFont(14,selected?juce::Font::bold:juce::Font::plain));
+    g.drawFittedText(presetNameForId(id),r,juce::Justification::centredLeft,1);
+}
+void ForceMultiCompressorAudioProcessorEditor::loadBrowserRow(int row){
+    if(row<0||row>=getNumRows())return;
+    const int id=browserRows[(size_t)row];
+    browserPanel.setVisible(false);presetBox.setSelectedId(id,juce::sendNotificationSync);refreshFavoriteButton();
+}
+void ForceMultiCompressorAudioProcessorEditor::listBoxItemDoubleClicked(int row,const juce::MouseEvent&){loadBrowserRow(row);}
+void ForceMultiCompressorAudioProcessorEditor::returnKeyPressed(int row){loadBrowserRow(row);}
+void ForceMultiCompressorAudioProcessorEditor::layoutPresetBrowser(){
+    const int w=std::min(760,std::max(1,getWidth()-32)),h=std::min(540,std::max(1,getHeight()-32));
+    browserPanel.setBounds((getWidth()-w)/2,(getHeight()-h)/2,w,h);
+    auto r=browserPanel.getLocalBounds().reduced(12);
+    auto top=r.removeFromTop(30);browserClose.setBounds(top.removeFromRight(76));top.removeFromRight(8);browserCount.setBounds(top.removeFromRight(86));browserTitle.setBounds(top);
+    r.removeFromTop(6);browserSearch.setBounds(r.removeFromTop(30));r.removeFromTop(6);
+    auto filters=r.removeFromTop(28);
+    for(int i=0;i<4;++i){const int part=filters.getWidth()/(4-i);browserFilters[(size_t)i].setBounds(filters.removeFromLeft(part).reduced(2,0));}
+    r.removeFromTop(7);auto bottom=r.removeFromBottom(32);browserLoad.setBounds(bottom.removeFromRight(76));bottom.removeFromRight(6);browserStar.setBounds(bottom.removeFromRight(102));browserDetail.setBounds(bottom.reduced(3,0));r.removeFromBottom(7);browserList.setBounds(r);
+}
+
 void ForceMultiCompressorAudioProcessorEditor::saveUserPreset(const juce::String& requestedName){
     const auto trimmed=requestedName.trim();juce::String name;
     for(int i=0;i<trimmed.length();++i){const auto c=trimmed[i];const bool invalid=c=='/'||c=='\\'||c==':'||c=='*'||c=='?'||c=='"'||c=='<'||c=='>'||c=='|';name+=invalid?'_':c;}

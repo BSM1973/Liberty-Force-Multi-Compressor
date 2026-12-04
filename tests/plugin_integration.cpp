@@ -72,6 +72,23 @@ int main() {
             if(auto* button=dynamic_cast<juce::TextButton*>(editor->getChildComponent(i)))
                 if(button->getButtonText()=="SIZE"&&!button->getBounds().isEmpty())sizeControlFound=true;
         if(!sizeControlFound)return fail("Window size control missing");
+        auto* browser=dynamic_cast<juce::TextButton*>(editor->findChildWithID("force-preset-browser"));
+        auto* panel=editor->findChildWithID("force-preset-panel");
+        if(!browser||!panel||!browser->onClick)return fail("Preset browser controls missing");
+        browser->onClick();
+        auto* filter=dynamic_cast<juce::TextButton*>(panel->findChildWithID("force-preset-filter-1"));
+        auto* search=dynamic_cast<juce::TextEditor*>(panel->findChildWithID("force-preset-search"));
+        auto* list=dynamic_cast<juce::ListBox*>(panel->findChildWithID("force-preset-list"));
+        if(!panel->isVisible()||!filter||!search||!list||!list->getModel())return fail("Preset browser did not open");
+        filter->onClick();
+        if(list->getModel()->getNumRows()!=100)return fail("Factory browser count incorrect");
+        search->setText("zzzz-no-preset-zzzz",false);search->onTextChange();
+        if(list->getModel()->getNumRows()!=0)return fail("Preset search empty state failed");
+        search->setText(uiProcessor.getProgramName(0),false);search->onTextChange();
+        if(list->getModel()->getNumRows()<1)return fail("Preset search failed");
+        list->getModel()->returnKeyPressed(0);
+        if(panel->isVisible()||uiProcessor.getCurrentProgram()!=0||!uiProcessor.hasFactoryPresetSelection())
+            return fail("Preset browser load failed");
         editor->setBoundsConstrained({0,0,limits->getMaximumWidth(),limits->getMaximumHeight()});
         if(editor->getWidth()>limits->getMaximumWidth()||editor->getHeight()>limits->getMaximumHeight()
            ||std::abs(editor->getHeight()-editor->getWidth()*1366.0/2048.0)>2.0)

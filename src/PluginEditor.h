@@ -11,6 +11,14 @@ public:
     void drawRotarySlider(juce::Graphics&,int,int,int,int,float,float,float,juce::Slider&) override;
     juce::Font getComboBoxFont(juce::ComboBox&) override;
     juce::Font getTextButtonFont(juce::TextButton&,int buttonHeight) override;
+    ForceLookAndFeel();
+    void drawComboBox(juce::Graphics&,int,int,bool,int,int,int,int,juce::ComboBox&) override;
+    void positionComboBoxText(juce::ComboBox&,juce::Label&) override;
+    juce::Font getPopupMenuFont() override;
+    void drawPopupMenuBackground(juce::Graphics&,int,int) override;
+    void drawPopupMenuItem(juce::Graphics&,const juce::Rectangle<int>&,bool,bool,bool,bool,bool,const juce::String&,const juce::String&,const juce::Drawable*,const juce::Colour*) override;
+    void getIdealPopupMenuItemSize(const juce::String&,bool,int,int&,int&) override;
+    void drawButtonBackground(juce::Graphics&,juce::Button&,const juce::Colour&,bool,bool) override;
 };
 
 class ResettableSlider final : public juce::Slider {
@@ -25,7 +33,7 @@ public:
     }
 };
 
-class ForceMultiCompressorAudioProcessorEditor final : public juce::AudioProcessorEditor, private juce::Timer {
+class ForceMultiCompressorAudioProcessorEditor final : public juce::AudioProcessorEditor, private juce::Timer, private juce::ListBoxModel {
 public:
     explicit ForceMultiCompressorAudioProcessorEditor(ForceMultiCompressorAudioProcessor&);
     ~ForceMultiCompressorAudioProcessorEditor() override;
@@ -55,6 +63,17 @@ private:
     void saveFavoriteState() const;
     void refreshFavoriteButton();
     void saveUserPreset(const juce::String&);
+    void openPresetBrowser();
+    void refreshPresetBrowser();
+    void loadBrowserRow(int);
+    void layoutPresetBrowser();
+    juce::String presetKeyForId(int) const;
+    juce::String presetNameForId(int) const;
+    int getNumRows() override;
+    void paintListBoxItem(int,juce::Graphics&,int,int,bool) override;
+    void selectedRowsChanged(int) override;
+    void listBoxItemDoubleClicked(int,const juce::MouseEvent&) override;
+    void returnKeyPressed(int) override;
     void timerCallback() override;
     void observeParameterState();
     void undoLastEdit();
@@ -92,6 +111,22 @@ private:
     std::array<juce::ComboBox,6> globalCombos;
     std::array<std::unique_ptr<ComboAttachment>,6> globalComboAttachments;
     juce::ComboBox presetBox;
+    class PresetPanel final : public juce::Component {
+    public:
+        void paint(juce::Graphics& g) override {
+            const auto r=getLocalBounds().toFloat().reduced(1);
+            g.setColour(juce::Colour(0xff1d262b));g.fillRoundedRectangle(r,9);
+            g.setColour(juce::Colour(0xff778b91));g.drawRoundedRectangle(r,9,1.3f);
+        }
+    };
+    PresetPanel browserPanel;
+    juce::Label browserTitle,browserCount,browserDetail;
+    juce::TextEditor browserSearch;
+    juce::TextButton browserButton{"BROWSE"},browserClose{"CLOSE"},browserLoad{"LOAD"},browserStar{"FAVORITE"};
+    std::array<juce::TextButton,4> browserFilters;
+    int browserFilter=0;
+    std::vector<int> browserRows;
+    juce::ListBox browserList{"Preset list",nullptr};
     std::vector<juce::File> userPresetFiles;
     juce::StringArray favoriteKeys;
     std::array<juce::TextButton,3> headerButtons;

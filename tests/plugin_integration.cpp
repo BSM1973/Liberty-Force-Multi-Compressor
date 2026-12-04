@@ -109,6 +109,12 @@ int main() {
         list->getModel()->returnKeyPressed(0);
         if(panel->isVisible()||uiProcessor.getCurrentProgram()!=0||!uiProcessor.hasFactoryPresetSelection())
             return fail("Preset browser load failed");
+        auto* prev=dynamic_cast<juce::TextButton*>(editor->findChildWithID("force-preset-previous"));
+        auto* next=dynamic_cast<juce::TextButton*>(editor->findChildWithID("force-preset-next"));
+        if(!prev||!next)return fail("Preset navigation missing");
+        next->onClick();if(uiProcessor.getCurrentProgram()!=1||!uiProcessor.hasFactoryPresetSelection())return fail("Next preset failed");
+        prev->onClick();if(uiProcessor.getCurrentProgram()!=0||!uiProcessor.hasFactoryPresetSelection())return fail("Previous preset failed");
+        prev->onClick();if(uiProcessor.getCurrentProgram()!=0)return fail("First preset boundary failed");
         ForceMultiCompressorAudioProcessor expected;
         expected.setCurrentProgram(0);
         // Factory presets own the band parameters, not the global input/output trim.
@@ -156,6 +162,14 @@ int main() {
         }
         if(!validLoaded||!parameterStateMatches(uiProcessor,fixtureProcessor)||uiProcessor.hasFactoryPresetSelection())
             return fail("User preset did not restore full parameter state");
+        // Last factory program -> first user preset must not land on Custom settings.
+        browser->onClick();filter->onClick();search->setText(uiProcessor.getProgramName(99),false);search->onTextChange();
+        list->getModel()->returnKeyPressed(0);
+        if(uiProcessor.getCurrentProgram()!=99||!uiProcessor.hasFactoryPresetSelection())return fail("Cannot select last factory preset");
+        next->onClick();
+        if(uiProcessor.hasFactoryPresetSelection()||!parameterStateMatches(uiProcessor,fixtureProcessor))return fail("Navigation did not skip custom row to user preset");
+        prev->onClick();
+        if(uiProcessor.getCurrentProgram()!=99||!uiProcessor.hasFactoryPresetSelection())return fail("Navigation back to factory failed");
         browser->onClick();filter->onClick();search->setText("",false);search->onTextChange();panel->setVisible(false);
         const auto reportFolder=juce::File::getCurrentWorkingDirectory().getChildFile("reports");
         if(reportFolder.createDirectory().failed())return fail("Cannot create UI report folder");

@@ -67,6 +67,7 @@ private:
     void refreshPresetBrowser();
     void loadBrowserRow(int);
     bool applyPresetId(int);
+    void stepPreset(int);
     void layoutPresetBrowser();
     juce::String presetKeyForId(int) const;
     juce::String presetNameForId(int) const;

@@ -130,7 +130,7 @@ ForceMultiCompressorAudioProcessorEditor::ForceMultiCompressorAudioProcessorEdit
     const auto presetNames=force::factoryPresetNames();for(int i=0;i<100;++i)presetBox.addItem(presetNames[static_cast<size_t>(i)],i+1);presetBox.addItem("Custom settings",101);
     auto presetFolder=juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("Liberty Music Software").getChildFile("Force Multi Compressor").getChildFile("Presets");presetFolder.createDirectory();auto presetFiles=presetFolder.findChildFiles(juce::File::findFiles,false,"*.xml");presetFiles.sort();for(auto& file:presetFiles){const int id=200+static_cast<int>(userPresetFiles.size());userPresetFiles.push_back(file);presetBox.addItem(file.getFileNameWithoutExtension(),id);}
     loadFavoriteState();const int initialPresetId=processor.hasFactoryPresetSelection()?processor.getCurrentProgram()+1:101;presetBox.setSelectedId(initialPresetId,juce::dontSendNotification);lastObservedProgram=processor.getCurrentProgram();lastObservedFactorySelection=processor.hasFactoryPresetSelection();refreshFavoriteButton();presetBox.onChange=[this]{applyPresetId(presetBox.getSelectedId());};addChildComponent(presetBox);
-    previousButton.onClick=[this]{int n=std::max(0,presetBox.getSelectedItemIndex()-1);presetBox.setSelectedItemIndex(n);};nextButton.onClick=[this]{int n=std::min(presetBox.getNumItems()-1,presetBox.getSelectedItemIndex()+1);presetBox.setSelectedItemIndex(n);};favoriteButton.onClick=[this]{const auto key=selectedPresetKey();if(key.isEmpty())return;if(favoriteKeys.contains(key))favoriteKeys.removeString(key);else favoriteKeys.add(key);saveFavoriteState();refreshFavoriteButton();};saveButton.onClick=[this]{auto* alert=new juce::AlertWindow("Enregistrer un preset","Choisis un nom pour ce preset.",juce::AlertWindow::NoIcon);alert->addTextEditor("presetName","Mon preset","Nom");alert->addButton("Enregistrer",1,juce::KeyPress(juce::KeyPress::returnKey));alert->addButton("Annuler",0,juce::KeyPress(juce::KeyPress::escapeKey));juce::Component::SafePointer<ForceMultiCompressorAudioProcessorEditor> safeThis(this);alert->enterModalState(true,juce::ModalCallbackFunction::create([safeThis,alert](int result){if(result==1&&safeThis!=nullptr)safeThis->saveUserPreset(alert->getTextEditorContents("presetName"));delete alert;}),false);};
+    previousButton.setComponentID("force-preset-previous");nextButton.setComponentID("force-preset-next");previousButton.setTooltip("Previous preset");nextButton.setTooltip("Next preset");previousButton.onClick=[this]{stepPreset(-1);};nextButton.onClick=[this]{stepPreset(1);};favoriteButton.onClick=[this]{const auto key=selectedPresetKey();if(key.isEmpty())return;if(favoriteKeys.contains(key))favoriteKeys.removeString(key);else favoriteKeys.add(key);saveFavoriteState();refreshFavoriteButton();};saveButton.onClick=[this]{auto* alert=new juce::AlertWindow("Enregistrer un preset","Choisis un nom pour ce preset.",juce::AlertWindow::NoIcon);alert->addTextEditor("presetName","Mon preset","Nom");alert->addButton("Enregistrer",1,juce::KeyPress(juce::KeyPress::returnKey));alert->addButton("Annuler",0,juce::KeyPress(juce::KeyPress::escapeKey));juce::Component::SafePointer<ForceMultiCompressorAudioProcessorEditor> safeThis(this);alert->enterModalState(true,juce::ModalCallbackFunction::create([safeThis,alert](int result){if(result==1&&safeThis!=nullptr)safeThis->saveUserPreset(alert->getTextEditorContents("presetName"));delete alert;}),false);};
     for(auto* b:{&previousButton,&nextButton,&favoriteButton,&saveButton})addAndMakeVisible(*b);
     browserButton.setComponentID("force-preset-browser");
     browserButton.setTooltip("Open the searchable preset library");
@@ -490,6 +490,18 @@ bool ForceMultiCompressorAudioProcessorEditor::applyPresetId(int id){
     lastObservedProgram=processor.getCurrentProgram();
     lastObservedFactorySelection=processor.hasFactoryPresetSelection();
     refreshFavoriteButton();repaint();return true;
+}
+void ForceMultiCompressorAudioProcessorEditor::stepPreset(int direction){
+    const int count=presetBox.getNumItems();if(count<1||direction==0)return;
+    int index=presetBox.getSelectedItemIndex();
+    if(presetBox.getSelectedId()==101){
+        const int last=processor.getCurrentProgram()+1;
+        for(int i=0;i<count;++i)if(presetBox.getItemId(i)==last){index=i;break;}
+    }
+    for(int i=index+direction;i>=0&&i<count;i+=direction){
+        const int id=presetBox.getItemId(i);if(id==101)continue;
+        if(applyPresetId(id))return;
+    }
 }
 void ForceMultiCompressorAudioProcessorEditor::listBoxItemDoubleClicked(int row,const juce::MouseEvent&){loadBrowserRow(row);}
 void ForceMultiCompressorAudioProcessorEditor::returnKeyPressed(int row){loadBrowserRow(row);}

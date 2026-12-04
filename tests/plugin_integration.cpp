@@ -50,6 +50,33 @@ bool parameterStateMatches(const ForceMultiCompressorAudioProcessor& source,
 }
 
 int main() {
+    // Exercise the real JUCE editor, not just DSP or the archive.
+    {
+        juce::ScopedJuceInitialiser_GUI gui;
+        ForceMultiCompressorAudioProcessor uiProcessor;
+        std::unique_ptr<juce::AudioProcessorEditor> editor(uiProcessor.createEditorIfNeeded());
+        if (!editor || !editor->isResizable() || editor->getConstrainer()==nullptr)
+            return fail("Editor missing or not resizable");
+        const auto* limits=editor->getConstrainer();
+        const int expectedWidth=juce::roundToInt(std::min({1152.0,static_cast<double>(limits->getMaximumWidth()),
+            static_cast<double>(limits->getMaximumHeight())*2048.0/1366.0}));
+        const int expectedHeight=juce::roundToInt(expectedWidth*1366.0/2048.0);
+        std::cout << "Editor initial " << editor->getWidth() << " x " << editor->getHeight()
+                  << "; screen limit " << limits->getMaximumWidth() << " x " << limits->getMaximumHeight() << '\n';
+        if (std::abs(editor->getWidth()-expectedWidth)>1 || std::abs(editor->getHeight()-expectedHeight)>1)
+            return fail("Unexpected initial editor size");
+        if (editor->getWidth()>limits->getMaximumWidth() || editor->getHeight()>limits->getMaximumHeight())
+            return fail("Editor exceeds screen limit");
+        bool sizeControlFound=false;
+        for(int i=0;i<editor->getNumChildComponents();++i)
+            if(auto* button=dynamic_cast<juce::TextButton*>(editor->getChildComponent(i)))
+                if(button->getButtonText()=="SIZE"&&!button->getBounds().isEmpty())sizeControlFound=true;
+        if(!sizeControlFound)return fail("Window size control missing");
+        editor->setBoundsConstrained({0,0,limits->getMaximumWidth(),limits->getMaximumHeight()});
+        if(editor->getWidth()>limits->getMaximumWidth()||editor->getHeight()>limits->getMaximumHeight()
+           ||std::abs(editor->getHeight()-editor->getWidth()*1366.0/2048.0)>2.0)
+            return fail("Constrained resize failed");
+    }
     ForceMultiCompressorAudioProcessor processor;
     if (processor.getNumPrograms() != 100)
         return fail("The host-facing program count is not 100");

@@ -6,21 +6,27 @@ namespace {
 const juce::Colour bg=juce::Colour::fromRGB(48,55,59),panel=juce::Colour::fromRGB(42,50,54),edge=juce::Colour::fromRGB(91,106,112),ink=juce::Colour::fromRGB(215,223,225),muted=juce::Colour::fromRGB(153,167,171);
 const std::array<juce::Colour,5> accents={juce::Colour::fromRGB(131,193,186),juce::Colour::fromRGB(170,168,207),juce::Colour::fromRGB(196,200,121),juce::Colour::fromRGB(214,155,117),juce::Colour::fromRGB(153,190,209)};
 juce::Font interfaceFont(float height,int style=juce::Font::plain){return juce::Font("Arial",height,style);}
-juce::Point<int> maximumEditorSize(){
-    const auto* display=juce::Desktop::getInstance().getDisplays().getPrimaryDisplay();
+// Editor dimensions are logical pixels, independent of the Retina backing scale.
+juce::Point<int> maximumEditorSize(const juce::Component* editor=nullptr){
+    const auto& displays=juce::Desktop::getInstance().getDisplays();
+    const auto* display=editor!=nullptr&&editor->isShowing()
+        ? displays.getDisplayForRect(editor->getScreenBounds()) : displays.getPrimaryDisplay();
     if(display==nullptr)return {1638,1093};
     const auto area=display->userArea;
-    const float scale=std::min(static_cast<float>(area.getWidth())*.96f/2048.0f,
-                               std::min(static_cast<float>(area.getHeight())*.94f,static_cast<float>(std::max(1,area.getHeight()-48)))/1366.0f);
-    return {juce::roundToInt(2048.0f*scale),juce::roundToInt(1366.0f*scale)};
+    const double scale=std::min(static_cast<double>(area.getWidth())*.98/2048.0,
+                               static_cast<double>(std::max(1,area.getHeight()-36))/1366.0);
+    return {std::max(1,static_cast<int>(std::floor(2048.0*scale))),
+            std::max(1,static_cast<int>(std::floor(1366.0*scale)))};
 }
-juce::Point<int> initialEditorSize(){
-    const auto maximum=maximumEditorSize();
-    // Target a readable 1065 x 710 logical-pixel editor, limited by the actual work area.
-    const float scale=std::min({static_cast<float>(maximum.x)/2048.0f,
-                                static_cast<float>(maximum.y)/1366.0f,.52f});
-    return {juce::roundToInt(2048.0f*scale),juce::roundToInt(1366.0f*scale)};
+juce::Point<int> fitEditorSize(int targetWidth,juce::Point<int> maximum){
+    const double scale=std::min({static_cast<double>(targetWidth)/2048.0,
+                                static_cast<double>(maximum.x)/2048.0,
+                                static_cast<double>(maximum.y)/1366.0});
+    return {std::max(1,juce::roundToInt(2048.0*scale)),
+            std::max(1,juce::roundToInt(1366.0*scale))};
 }
+constexpr int defaultEditorWidth=1152;
+juce::Point<int> initialEditorSize(){return fitEditorSize(defaultEditorWidth,maximumEditorSize());}
 juce::String bandPrefix(int i){return "band"+juce::String(i+1)+"_";}
 void setChoice(juce::AudioProcessorValueTreeState& state,const juce::String& id,int index){if(auto* p=state.getParameter(id))p->setValueNotifyingHost(p->convertTo0to1(static_cast<float>(index)));}
 void resetParameter(juce::AudioProcessorValueTreeState& state,const juce::String& id,float value){if(auto* p=state.getParameter(id)){p->beginChangeGesture();p->setValueNotifyingHost(p->convertTo0to1(value));p->endChangeGesture();}}
@@ -44,7 +50,7 @@ ForceMultiCompressorAudioProcessorEditor::ForceMultiCompressorAudioProcessorEdit
     inputSpectrumDb.fill(-72.0f);outputSpectrumDb.fill(-72.0f);
     setLookAndFeel(&look);const auto initialSize=initialEditorSize(),maximumSize=maximumEditorSize();setResizable(true,true);getConstrainer()->setSizeLimits(std::min(560,initialSize.x),std::min(373,initialSize.y),maximumSize.x,maximumSize.y);getConstrainer()->setFixedAspectRatio(2048.0/1366.0);
     addAndMakeVisible(graph);
-    addLabel(versionLabel,"MK I / 1.2",12,false,juce::Justification::centredRight);addLabel(brandLabel,"LIBERTY",35,true);addLabel(titleLabel,"FORCE  MULTI COMPRESSOR",37,false);addLabel(subtitleLabel,"MULTIBAND DYNAMICS PROCESSOR",14,true);addLabel(sectionLabel,"FREQUENCY & DYNAMICS",18,true);addLabel(sectionNote,"COMPLEMENTARY CROSSOVERS",14,true);addLabel(phaseLabel,"MINIMUM PHASE | NO LOOKAHEAD",12,true);addLabel(masterLabel,"MASTER",18,true);addLabel(masterNote,"SIGNAL MANAGEMENT",11,true);addLabel(footerLeft,"LIBERTY ENGINE | STEREO DYNAMICS",12,true);addLabel(footerCenter,"SHIFT + DRAG: FINE   /   DOUBLE-CLICK: VALUE   /   CTRL / CMD + CLICK: RESET",12,true,juce::Justification::centred);addLabel(footerRight,"FORCE SERIES",12,true,juce::Justification::centredRight);addLabel(circuitLabel,"CIRCUIT",15,true,juce::Justification::centredRight);addLabel(bandsLabel,"BANDS",15,true,juce::Justification::centredRight);addLabel(slopeLabel,"SLOPE",15,true,juce::Justification::centredRight);addLabel(presetCaption,"PRESET",13,true);
+    addLabel(versionLabel,"MK I / 1.3",14,true,juce::Justification::centredRight);addLabel(brandLabel,"LIBERTY",35,true);addLabel(titleLabel,"FORCE  MULTI COMPRESSOR",37,false);addLabel(subtitleLabel,"MULTIBAND DYNAMICS PROCESSOR",14,true);addLabel(sectionLabel,"FREQUENCY & DYNAMICS",18,true);addLabel(sectionNote,"COMPLEMENTARY CROSSOVERS",14,true);addLabel(phaseLabel,"MINIMUM PHASE | NO LOOKAHEAD",12,true);addLabel(masterLabel,"MASTER",18,true);addLabel(masterNote,"SIGNAL MANAGEMENT",11,true);addLabel(footerLeft,"LIBERTY ENGINE | STEREO DYNAMICS",12,true);addLabel(footerCenter,"SHIFT + DRAG: FINE   /   DOUBLE-CLICK: VALUE   /   CTRL / CMD + CLICK: RESET",12,true,juce::Justification::centred);addLabel(footerRight,"FORCE SERIES",12,true,juce::Justification::centredRight);addLabel(circuitLabel,"CIRCUIT",15,true,juce::Justification::centredRight);addLabel(bandsLabel,"BANDS",15,true,juce::Justification::centredRight);addLabel(slopeLabel,"SLOPE",15,true,juce::Justification::centredRight);addLabel(presetCaption,"PRESET",13,true);
     for(int i=0;i<5;++i){
         addLabel(bandTitles[static_cast<size_t>(i)],"0"+juce::String(i+1)+"  "+juce::String(i==0?"LOW":i==1?"LOW MID":i==2?"HIGH MID":i==3?"HIGH":"AIR"),16,true);
         addLabel(bandAlgorithms[static_cast<size_t>(i)],"GLOBAL",10,true);
@@ -69,7 +75,28 @@ ForceMultiCompressorAudioProcessorEditor::ForceMultiCompressorAudioProcessorEdit
     previousButton.onClick=[this]{int n=std::max(0,presetBox.getSelectedItemIndex()-1);presetBox.setSelectedItemIndex(n);};nextButton.onClick=[this]{int n=std::min(presetBox.getNumItems()-1,presetBox.getSelectedItemIndex()+1);presetBox.setSelectedItemIndex(n);};favoriteButton.onClick=[this]{const auto key=selectedPresetKey();if(key.isEmpty())return;if(favoriteKeys.contains(key))favoriteKeys.removeString(key);else favoriteKeys.add(key);saveFavoriteState();refreshFavoriteButton();};saveButton.onClick=[this]{auto* alert=new juce::AlertWindow("Enregistrer un preset","Choisis un nom pour ce preset.",juce::AlertWindow::NoIcon);alert->addTextEditor("presetName","Mon preset","Nom");alert->addButton("Enregistrer",1,juce::KeyPress(juce::KeyPress::returnKey));alert->addButton("Annuler",0,juce::KeyPress(juce::KeyPress::escapeKey));juce::Component::SafePointer<ForceMultiCompressorAudioProcessorEditor> safeThis(this);alert->enterModalState(true,juce::ModalCallbackFunction::create([safeThis,alert](int result){if(result==1&&safeThis!=nullptr)safeThis->saveUserPreset(alert->getTextEditorContents("presetName"));delete alert;}),false);};
     for(auto* b:{&previousButton,&nextButton,&favoriteButton,&saveButton})addAndMakeVisible(*b);
     bypassButton.setClickingTogglesState(true);addAndMakeVisible(bypassButton);bypassAttachment=std::make_unique<ButtonAttachment>(processor.state,"bypass",bypassButton);addLabel(legendLabel,"INPUT -- OUTPUT      LIVE SPECTRUM",12,true);
-    const juce::String headerText[]={"UNDO","REDO","?"};for(int i=0;i<3;++i){headerButtons[static_cast<size_t>(i)].setButtonText(headerText[i]);headerButtons[static_cast<size_t>(i)].setEnabled(i==2);headerButtons[static_cast<size_t>(i)].setTooltip(i==0?"Undo the last plug-in edit":i==1?"Redo the last undone plug-in edit":"About Force Multi Compressor");if(i==0)headerButtons[0].onClick=[this]{undoLastEdit();};else if(i==1)headerButtons[1].onClick=[this]{redoLastEdit();};else headerButtons[2].onClick=[this]{const auto target=initialEditorSize(),limit=maximumEditorSize();const auto dims=[](int w,int h){return juce::String(w)+" x "+juce::String(h);};juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon,"Force Multi Compressor - MK I / 1.2",juce::String("Liberty Music Software - multiband dynamics processor\nCurrent editor: ")+dims(getWidth(),getHeight())+"\nInitial target: "+dims(target.x,target.y)+"\nScreen limit: "+dims(limit.x,limit.y));};addAndMakeVisible(headerButtons[static_cast<size_t>(i)]);}
+    const juce::String headerText[]={"UNDO","REDO","?"};for(int i=0;i<3;++i){headerButtons[static_cast<size_t>(i)].setButtonText(headerText[i]);headerButtons[static_cast<size_t>(i)].setEnabled(i==2);headerButtons[static_cast<size_t>(i)].setTooltip(i==0?"Undo the last plug-in edit":i==1?"Redo the last undone plug-in edit":"About Force Multi Compressor");if(i==0)headerButtons[0].onClick=[this]{undoLastEdit();};else if(i==1)headerButtons[1].onClick=[this]{redoLastEdit();};else headerButtons[2].onClick=[this]{const auto target=initialEditorSize(),limit=maximumEditorSize();const auto dims=[](int w,int h){return juce::String(w)+" x "+juce::String(h);};juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon,"Force Multi Compressor - MK I / 1.3",juce::String("Liberty Music Software - multiband dynamics processor\nCurrent editor: ")+dims(getWidth(),getHeight())+"\nInitial target: "+dims(target.x,target.y)+"\nScreen limit: "+dims(limit.x,limit.y));};addAndMakeVisible(headerButtons[static_cast<size_t>(i)]);}
+    addAndMakeVisible(sizeButton);
+    sizeButton.setTooltip("Set window size; resize is limited to the current display");
+    sizeButton.onClick=[this]{
+        juce::PopupMenu menu;
+        menu.addItem(1,"Compact (960 x 640)");
+        menu.addItem(2,"Standard (1152 x 768)");
+        menu.addItem(3,"Large (1344 x 896)");
+        menu.addItem(4,"Fit current screen");
+        menu.addSeparator();
+        menu.addItem(5,juce::String("Current: ")+juce::String(getWidth())+" x "+juce::String(getHeight()),false);
+        menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&sizeButton),
+            [safe=juce::Component::SafePointer<ForceMultiCompressorAudioProcessorEditor>(this)](int choice){
+                if(safe==nullptr||choice<1||choice>4)return;
+                const auto maximum=maximumEditorSize(safe.getComponent());
+                const int width=choice==1?960:choice==2?defaultEditorWidth:choice==3?1344:maximum.x;
+                const auto size=fitEditorSize(width,maximum);
+                auto* constrainer=safe->getConstrainer();
+                constrainer->setSizeLimits(std::min(560,maximum.x),std::min(373,maximum.y),maximum.x,maximum.y);
+                safe->setSize(size.x,size.y);
+            });
+    };
     addLabel(masterControlLabels[0],"CHANNEL MODE",12,true,juce::Justification::centred);addLabel(masterControlLabels[1],"OVERSAMPLING",12,true,juce::Justification::centred);
     addAndMakeVisible(addBandButton);addAndMakeVisible(removeBandButton);addBandButton.onClick=[this]{int i=std::clamp(globalCombos[2].getSelectedId(),1,3);globalCombos[2].setSelectedId(std::min(3,i+1));};removeBandButton.onClick=[this]{int i=std::clamp(globalCombos[2].getSelectedId(),1,3);globalCombos[2].setSelectedId(std::max(1,i-1));};globalCombos[2].onChange=[this]{resized();};
     lastObservedEditState=processor.state.copyState();
@@ -122,7 +149,7 @@ void ForceMultiCompressorAudioProcessorEditor::resized(){
                 label->setFont(interfaceFont(std::max(8.0f,static_cast<float>(baseSize)*fontScale),label->getFont().getStyleFlags()));
         }
     auto set=[&](juce::Component& c,float x,float y,float w,float h){c.setBounds(juce::roundToInt(x*sx),juce::roundToInt(y*sy),juce::roundToInt(w*sx),juce::roundToInt(h*sy));};
-    set(versionLabel,1900,62,112,22);set(titleLabel,476,34,710,52);set(subtitleLabel,476,94,690,27);set(footerLeft,63,1343,420,18);set(footerCenter,600,1343,880,18);set(footerRight,1805,1343,190,18);set(phaseLabel,1760,657,240,20);for(int i=0;i<3;++i)set(headerButtons[static_cast<size_t>(i)],1700+i*62,52,48,47);
+    set(versionLabel,1900,62,112,22);set(sizeButton,1470,52,180,47);set(titleLabel,476,34,710,52);set(subtitleLabel,476,94,690,27);set(footerLeft,63,1343,420,18);set(footerCenter,600,1343,880,18);set(footerRight,1805,1343,190,18);set(phaseLabel,1760,657,240,20);for(int i=0;i<3;++i)set(headerButtons[static_cast<size_t>(i)],1700+i*62,52,48,47);
     set(previousButton,43,175,48,55);set(presetCaption,107,178,70,26);set(presetBox,184,175,330,55);set(nextButton,514,175,46,55);set(favoriteButton,560,175,48,55);set(saveButton,608,175,106,55);
     set(circuitLabel,1334,183,100,33);set(globalCombos[0],1444,187,198,30);set(globalCombos[1],1657,187,198,30);set(bypassButton,1886,174,128,56);
     set(sectionLabel,103,263,300,32);set(sectionNote,424,265,420,28);set(bandsLabel,1529,263,83,32);set(globalCombos[2],1622,261,64,35);set(removeBandButton,1695,261,40,36);set(addBandButton,1744,261,40,36);set(slopeLabel,1800,263,78,32);set(globalCombos[3],1887,261,126,35);

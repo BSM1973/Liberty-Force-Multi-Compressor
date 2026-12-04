@@ -106,7 +106,7 @@ private:
     std::array<std::unique_ptr<SliderAttachment>,5> sidechainAttachments;
     std::array<std::unique_ptr<ButtonAttachment>,5> sidechainButtonAttachments;
     std::array<juce::Label,5> sidechainUnits;
-    juce::TextButton addBandButton{"+"},removeBandButton{"-"};
+    juce::TextButton addBandButton{"+"},removeBandButton{"-"},sizeButton{"SIZE"};
     juce::Label circuitLabel,bandsLabel,slopeLabel;
     juce::Label presetCaption;
     bool favorite=false;

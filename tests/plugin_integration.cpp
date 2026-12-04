@@ -1,4 +1,5 @@
 #include "PluginProcessor.h"
+#include "PluginEditor.h"
 #include <cmath>
 #include <iostream>
 #include <limits>
@@ -104,8 +105,60 @@ int main() {
         browser->onClick();search->setText(uiProcessor.getProgramName(0),false);search->onTextChange();
         list->getModel()->returnKeyPressed(0);
         if(!parameterStateMatches(uiProcessor,expected)||!parameterNear(uiProcessor,"input",6.0f))return fail("Preset reload or global trim preservation failed");
+        browser->onClick();
+        auto* star=dynamic_cast<juce::TextButton*>(panel->findChildWithID("force-preset-favorite"));
+        auto* favorites=dynamic_cast<juce::TextButton*>(panel->findChildWithID("force-preset-filter-3"));
+        auto* user=dynamic_cast<juce::TextButton*>(panel->findChildWithID("force-preset-filter-2"));
+        if(!star||!favorites||!user)return fail("Favorite or user control missing");
+        filter->onClick();search->setText(uiProcessor.getProgramName(0),false);search->onTextChange();
+        if(list->getModel()->getNumRows()!=1)return fail("Favorite fixture ambiguous");
+        const bool original=star->getToggleState();
+        star->onClick();
+        if(star->getToggleState()==original)return fail("Favorite toggle did not change");
+        favorites->onClick();
+        if(list->getModel()->getNumRows()!=(original?0:1))return fail("Favorite filter failed");
+        filter->onClick();star->onClick();
+        if(star->getToggleState()!=original)return fail("Favorite restoration failed");
+        category->setSelectedId(2,juce::sendNotificationSync);
+        user->onClick();
+        if(category->getSelectedId()!=1)return fail("User filter retains a factory-only category");
+        filter->onClick();panel->setVisible(false);
         const auto reportFolder=juce::File::getCurrentWorkingDirectory().getChildFile("reports");
         if(reportFolder.createDirectory().failed())return fail("Cannot create UI report folder");
+        // Render the actual custom menu drawing functions in every relevant state.
+        {
+            ForceLookAndFeel skin;
+            juce::Image image(juce::Image::ARGB,340,220,true);
+            {
+            juce::Graphics g(image);
+            skin.drawPopupMenuBackground(g,340,220);
+            skin.drawPopupMenuItem(g,{8,8,324,34},false,true,false,false,false,"Clean Digital","",nullptr,nullptr);
+            skin.drawPopupMenuItem(g,{8,44,324,34},false,true,true,true,false,"Vintage VCA","",nullptr,nullptr);
+            skin.drawPopupMenuItem(g,{8,80,324,34},false,false,false,false,false,"Disabled","",nullptr,nullptr);
+            skin.drawPopupMenuItem(g,{8,116,324,8},true,true,false,false,false,"","",nullptr,nullptr);
+            skin.drawPopupMenuItem(g,{8,126,324,34},false,true,false,false,true,"Categories","",nullptr,nullptr);
+            juce::ComboBox combo;
+            combo.setSize(300,32);
+            {juce::Graphics::ScopedSaveState save(g);g.setOrigin(20,174);skin.drawComboBox(g,300,32,false,0,0,0,0,combo);}
+            } // Release the graphics context before reading pixels (deferred Windows rendering).
+            int distinct=0;
+            // Sample matching interior patches away from text, edges and the tick accent.
+            for(int y=15;y<35;++y)for(int x=240;x<300;++x){
+                const auto normal=image.getPixelAt(x,y);
+                const auto highlighted=image.getPixelAt(x,y+36);
+                const int difference=std::abs((int)normal.getRed()-(int)highlighted.getRed())
+                    +std::abs((int)normal.getGreen()-(int)highlighted.getGreen())
+                    +std::abs((int)normal.getBlue()-(int)highlighted.getBlue());
+                if(difference>=30)++distinct;
+            }
+            std::cout<<"Distinct menu highlight pixels: "<<distinct<<" / 1200\n";
+            if(distinct<1080)return fail("Menu highlight not visually distinct across interior patch");
+            const auto png=reportFolder.getChildFile("force-premium-menu-states.png");
+            if(png.existsAsFile()&&!png.deleteFile())return fail("Cannot replace menu snapshot");
+            juce::FileOutputStream stream(png);juce::PNGImageFormat format;
+            if(!stream.openedOk()||!format.writeImageToStream(image,stream))return fail("Cannot write menu snapshot");
+            stream.flush();
+        }
         const int widths[]={560,960,1152,1344};
         for(int requested:widths){
             const int width=std::min(requested,limits->getMaximumWidth());

@@ -108,7 +108,7 @@ ForceMultiCompressorAudioProcessorEditor::ForceMultiCompressorAudioProcessorEdit
     inputSpectrumDb.fill(-72.0f);outputSpectrumDb.fill(-72.0f);
     setLookAndFeel(&look);const auto initialSize=initialEditorSize(),maximumSize=maximumEditorSize();setResizable(true,true);getConstrainer()->setSizeLimits(std::min(560,initialSize.x),std::min(373,initialSize.y),maximumSize.x,maximumSize.y);getConstrainer()->setFixedAspectRatio(2048.0/1366.0);
     addAndMakeVisible(graph);
-    addLabel(versionLabel,"MK I / 1.6",14,true,juce::Justification::centredRight);addLabel(brandLabel,"LIBERTY",35,true);addLabel(titleLabel,"FORCE  MULTI COMPRESSOR",37,false);addLabel(subtitleLabel,"MULTIBAND DYNAMICS PROCESSOR",14,true);addLabel(sectionLabel,"FREQUENCY & DYNAMICS",18,true);addLabel(sectionNote,"COMPLEMENTARY CROSSOVERS",14,true);addLabel(phaseLabel,"MINIMUM PHASE | NO LOOKAHEAD",12,true);addLabel(masterLabel,"MASTER",18,true);addLabel(masterNote,"SIGNAL MANAGEMENT",11,true);addLabel(footerLeft,"LIBERTY ENGINE | STEREO DYNAMICS",12,true);addLabel(footerCenter,"SHIFT + DRAG: FINE   /   DOUBLE-CLICK: VALUE   /   CTRL / CMD + CLICK: RESET",12,true,juce::Justification::centred);addLabel(footerRight,"FORCE SERIES",12,true,juce::Justification::centredRight);addLabel(circuitLabel,"CIRCUIT",15,true,juce::Justification::centredRight);addLabel(bandsLabel,"BANDS",15,true,juce::Justification::centredRight);addLabel(slopeLabel,"SLOPE",15,true,juce::Justification::centredRight);addLabel(presetCaption,"PRESET",13,true);
+    addLabel(versionLabel,"MK I / 1.7",14,true,juce::Justification::centredRight);addLabel(brandLabel,"LIBERTY",35,true);addLabel(titleLabel,"FORCE  MULTI COMPRESSOR",37,false);addLabel(subtitleLabel,"MULTIBAND DYNAMICS PROCESSOR",14,true);addLabel(sectionLabel,"FREQUENCY & DYNAMICS",18,true);addLabel(sectionNote,"COMPLEMENTARY CROSSOVERS",14,true);addLabel(phaseLabel,"MINIMUM PHASE | NO LOOKAHEAD",12,true);addLabel(masterLabel,"MASTER",18,true);addLabel(masterNote,"SIGNAL MANAGEMENT",11,true);addLabel(footerLeft,"LIBERTY ENGINE | STEREO DYNAMICS",12,true);addLabel(footerCenter,"SHIFT + DRAG: FINE   /   DOUBLE-CLICK: VALUE   /   CTRL / CMD + CLICK: RESET",12,true,juce::Justification::centred);addLabel(footerRight,"FORCE SERIES",12,true,juce::Justification::centredRight);addLabel(circuitLabel,"CIRCUIT",15,true,juce::Justification::centredRight);addLabel(bandsLabel,"BANDS",15,true,juce::Justification::centredRight);addLabel(slopeLabel,"SLOPE",15,true,juce::Justification::centredRight);addLabel(presetCaption,"PRESET",13,true);
     for(int i=0;i<5;++i){
         addLabel(bandTitles[static_cast<size_t>(i)],"0"+juce::String(i+1)+"  "+juce::String(i==0?"LOW":i==1?"LOW MID":i==2?"HIGH MID":i==3?"HIGH":"AIR"),16,true);
         addLabel(bandAlgorithms[static_cast<size_t>(i)],"GLOBAL",10,true);
@@ -157,6 +157,7 @@ ForceMultiCompressorAudioProcessorEditor::ForceMultiCompressorAudioProcessorEdit
     browserSearch.onEscapeKey=[this]{browserPanel.setVisible(false);};
     browserClose.onClick=[this]{browserPanel.setVisible(false);};
     browserLoad.onClick=[this]{loadBrowserRow(browserList.getSelectedRow());};
+    browserStar.setComponentID("force-preset-favorite");
     browserStar.onClick=[this]{
         const int row=browserList.getSelectedRow();if(row<0||row>=getNumRows())return;
         const auto key=presetKeyForId(browserRows[(size_t)row]);if(key.isEmpty())return;
@@ -167,7 +168,7 @@ ForceMultiCompressorAudioProcessorEditor::ForceMultiCompressorAudioProcessorEdit
     for(int i=0;i<4;++i){
         auto& button=browserFilters[(size_t)i];button.setButtonText(filterNames[i]);
         button.setComponentID(juce::String("force-preset-filter-")+juce::String(i));
-        button.onClick=[this,i]{browserFilter=i;refreshPresetBrowser();};
+        button.onClick=[this,i]{browserFilter=i;if(i==2)browserCategory.setSelectedId(1,juce::dontSendNotification);refreshPresetBrowser();};
         browserPanel.addAndMakeVisible(button);
     }
     browserList.setComponentID("force-preset-list");
@@ -176,7 +177,7 @@ ForceMultiCompressorAudioProcessorEditor::ForceMultiCompressorAudioProcessorEdit
     browserPanel.setVisible(false);
     refreshFavoriteButton();
     bypassButton.setClickingTogglesState(true);addAndMakeVisible(bypassButton);bypassAttachment=std::make_unique<ButtonAttachment>(processor.state,"bypass",bypassButton);addLabel(legendLabel,"INPUT -- OUTPUT      LIVE SPECTRUM",12,true);
-    const juce::String headerText[]={"UNDO","REDO","?"};for(int i=0;i<3;++i){headerButtons[static_cast<size_t>(i)].setButtonText(headerText[i]);headerButtons[static_cast<size_t>(i)].setEnabled(i==2);headerButtons[static_cast<size_t>(i)].setTooltip(i==0?"Undo the last plug-in edit":i==1?"Redo the last undone plug-in edit":"About Force Multi Compressor");if(i==0)headerButtons[0].onClick=[this]{undoLastEdit();};else if(i==1)headerButtons[1].onClick=[this]{redoLastEdit();};else headerButtons[2].onClick=[this]{const auto target=initialEditorSize(),limit=maximumEditorSize();const auto dims=[](int w,int h){return juce::String(w)+" x "+juce::String(h);};juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon,"Force Multi Compressor - MK I / 1.6",juce::String("Liberty Music Software - multiband dynamics processor\nCurrent editor: ")+dims(getWidth(),getHeight())+"\nInitial target: "+dims(target.x,target.y)+"\nScreen limit: "+dims(limit.x,limit.y));};addAndMakeVisible(headerButtons[static_cast<size_t>(i)]);}
+    const juce::String headerText[]={"UNDO","REDO","?"};for(int i=0;i<3;++i){headerButtons[static_cast<size_t>(i)].setButtonText(headerText[i]);headerButtons[static_cast<size_t>(i)].setEnabled(i==2);headerButtons[static_cast<size_t>(i)].setTooltip(i==0?"Undo the last plug-in edit":i==1?"Redo the last undone plug-in edit":"About Force Multi Compressor");if(i==0)headerButtons[0].onClick=[this]{undoLastEdit();};else if(i==1)headerButtons[1].onClick=[this]{redoLastEdit();};else headerButtons[2].onClick=[this]{const auto target=initialEditorSize(),limit=maximumEditorSize();const auto dims=[](int w,int h){return juce::String(w)+" x "+juce::String(h);};juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon,"Force Multi Compressor - MK I / 1.7",juce::String("Liberty Music Software - multiband dynamics processor\nCurrent editor: ")+dims(getWidth(),getHeight())+"\nInitial target: "+dims(target.x,target.y)+"\nScreen limit: "+dims(limit.x,limit.y));};addAndMakeVisible(headerButtons[static_cast<size_t>(i)]);}
     addAndMakeVisible(sizeButton);
     sizeButton.setTooltip("Set window size; resize is limited to the current display");
     sizeButton.onClick=[this]{
@@ -393,7 +394,7 @@ void ForceMultiCompressorAudioProcessorEditor::saveFavoriteState() const{
     const auto file=favoriteStateFile();file.getParentDirectory().createDirectory();file.replaceWithText(favoriteKeys.joinIntoString("\n"));
 }
 void ForceMultiCompressorAudioProcessorEditor::refreshFavoriteButton(){
-    const auto key=selectedPresetKey();favorite=!key.isEmpty()&&favoriteKeys.contains(key);favoriteButton.setButtonText(favorite?"FAV*":"FAV");favoriteButton.setEnabled(key.isNotEmpty());
+    const auto key=selectedPresetKey();favorite=!key.isEmpty()&&favoriteKeys.contains(key);favoriteButton.setButtonText(favorite?"FAV*":"FAV");favoriteButton.setToggleState(favorite,juce::dontSendNotification);favoriteButton.setEnabled(key.isNotEmpty());
     browserButton.setButtonText(juce::String("PRESET  /  ")+presetBox.getText());
     if(browserPanel.isVisible())refreshPresetBrowser();
 }
@@ -435,10 +436,11 @@ void ForceMultiCompressorAudioProcessorEditor::refreshPresetBrowser(){
 void ForceMultiCompressorAudioProcessorEditor::selectedRowsChanged(int row){
     const bool valid=row>=0&&row<getNumRows();
     browserLoad.setEnabled(valid);browserStar.setEnabled(valid);
-    if(!valid){browserDetail.setText("No matching presets",juce::dontSendNotification);browserStar.setButtonText("FAVORITE");return;}
+    if(!valid){browserDetail.setText("No matching presets",juce::dontSendNotification);browserStar.setButtonText("FAVORITE");browserStar.setToggleState(false,juce::dontSendNotification);return;}
     const int id=browserRows[(size_t)row];
     browserDetail.setText(presetNameForId(id)+(id<=100?"  /  FACTORY":"  /  USER"),juce::dontSendNotification);
-    browserStar.setButtonText(favoriteKeys.contains(presetKeyForId(id))?"REMOVE FAV":"ADD FAV");
+    const bool starred=favoriteKeys.contains(presetKeyForId(id));
+    browserStar.setButtonText(starred?"REMOVE FAV":"ADD FAV");browserStar.setToggleState(starred,juce::dontSendNotification);
 }
 void ForceMultiCompressorAudioProcessorEditor::paintListBoxItem(int row,juce::Graphics& g,int width,int height,bool selected){
     if(row<0||row>=getNumRows())return;
@@ -452,7 +454,12 @@ void ForceMultiCompressorAudioProcessorEditor::paintListBoxItem(int row,juce::Gr
     g.setColour(muted);g.setFont(interfaceFont(10,juce::Font::bold));
     g.drawFittedText(id<=100?"FACTORY":"USER",type,juce::Justification::centredRight,1);
     auto badge=r.removeFromRight(std::min(28,r.getWidth()/4));
-    if(favoriteKeys.contains(presetKeyForId(id))){g.setColour(accents[0]);g.drawFittedText("FAV",badge,juce::Justification::centred,1);}
+    const bool starred=favoriteKeys.contains(presetKeyForId(id));
+    juce::Path star;
+    const float radius=std::min(7.0f,(float)badge.getHeight()*.36f);
+    star.addStar(badge.toFloat().getCentre(),5,radius*.46f,radius);
+    g.setColour(starred?accents[0]:muted.withAlpha(.65f));
+    if(starred)g.fillPath(star);else g.strokePath(star,juce::PathStrokeType(1.0f));
     g.setColour(selected?juce::Colour(0xffe6f4f1):ink);g.setFont(interfaceFont(14,selected?juce::Font::bold:juce::Font::plain));
     g.drawFittedText(presetNameForId(id),r,juce::Justification::centredLeft,1);
 }

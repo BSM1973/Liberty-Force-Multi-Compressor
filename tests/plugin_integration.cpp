@@ -146,6 +146,21 @@ int main() {
         list->getModel()->returnKeyPressed(0);
         uiProcessor.getStateInformation(afterInvalid);
         if(!panel->isVisible()||beforeInvalid!=afterInvalid)return fail("Invalid preset changed audio state or closed browser");
+        auto partial=fixtureProcessor.state.copyState();
+        if(partial.getNumChildren()<2)return fail("Preset schema unavailable");
+        partial.removeChild(0,nullptr);
+        auto partialXml=partial.createXml();
+        if(!partialXml||!fixture.invalid.replaceWithText(partialXml->toString()))return fail("Cannot write incomplete fixture");
+        list->getModel()->returnKeyPressed(0);
+        uiProcessor.getStateInformation(afterInvalid);
+        if(!panel->isVisible()||beforeInvalid!=afterInvalid)return fail("Incomplete preset changed audio state");
+        auto malformed=fixtureProcessor.state.copyState();
+        malformed.getChild(0).setProperty("value","NaN",nullptr);
+        auto malformedXml=malformed.createXml();
+        if(!malformedXml||!fixture.invalid.replaceWithText(malformedXml->toString()))return fail("Cannot write nonfinite fixture");
+        list->getModel()->returnKeyPressed(0);
+        uiProcessor.getStateInformation(afterInvalid);
+        if(!panel->isVisible()||beforeInvalid!=afterInvalid)return fail("Nonfinite preset changed audio state");
         search->setText(fixtureName,false);search->onTextChange();
         // Files are sorted lexically on discovery; choose the valid row by comparing names through search.
         // The valid filename sorts before the variant only when the extension sorts first; use exact index via two attempts.

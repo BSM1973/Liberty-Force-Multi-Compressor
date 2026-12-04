@@ -1,6 +1,7 @@
 #include "PluginEditor.h"
 #include "FactoryPresets.h"
 #include <algorithm>
+#include <cstdlib>
 
 namespace {
 const juce::Colour bg=juce::Colour::fromRGB(48,55,59),panel=juce::Colour::fromRGB(42,50,54),edge=juce::Colour::fromRGB(91,106,112),ink=juce::Colour::fromRGB(215,223,225),muted=juce::Colour::fromRGB(153,167,171);
@@ -478,12 +479,31 @@ bool ForceMultiCompressorAudioProcessorEditor::applyPresetId(int id){
     else if(id>=200&&static_cast<size_t>(id-200)<userPresetFiles.size()){
         const auto xml=juce::XmlDocument::parse(userPresetFiles[static_cast<size_t>(id-200)]);
         if(!xml||!xml->hasTagName(processor.state.state.getType())){
-            browserDetail.setText("Cannot read preset file",juce::dontSendNotification);
-            presetBox.setSelectedId(processor.hasFactoryPresetSelection()?processor.getCurrentProgram()+1:101,juce::dontSendNotification);
-            refreshFavoriteButton();return false;
+            browserDetail.setText("Cannot read preset file",juce::dontSendNotification);return false;
         }
         const auto restored=juce::ValueTree::fromXml(*xml);
-        if(!restored.isValid())return false;
+        const auto expected=processor.state.copyState();
+        bool valid=restored.isValid();
+        for(int i=0;valid&&i<expected.getNumChildren();++i){
+            const auto schema=expected.getChild(i);
+            const auto parameterId=schema.getProperty("id").toString();
+            auto* parameter=processor.state.getParameter(parameterId);
+            if(parameter==nullptr)continue;
+            int matches=0;
+            for(int j=0;j<restored.getNumChildren();++j){
+                const auto child=restored.getChild(j);
+                if(child.getProperty("id").toString()!=parameterId)continue;
+                ++matches;
+                if(child.getType()!=schema.getType()||!child.hasProperty("value")){valid=false;break;}
+                const auto value=child.getProperty("value").toString().trim();
+                const char* begin=value.toRawUTF8();char* end=nullptr;
+                const double number=std::strtod(begin,&end);
+                const auto range=parameter->getNormalisableRange();
+                if(end==begin||*end!='\0'||!std::isfinite(number)||number<range.start-0.0001||number>range.end+0.0001){valid=false;break;}
+            }
+            if(matches!=1)valid=false;
+        }
+        if(!valid){browserDetail.setText("Invalid or incomplete preset",juce::dontSendNotification);return false;}
         processor.clearFactoryPresetSelection();processor.state.replaceState(restored);
     }else return false;
     presetBox.setSelectedId(id,juce::dontSendNotification);

@@ -17,7 +17,7 @@ juce::Point<int> maximumEditorSize(){
 juce::Point<int> initialEditorSize(){
     const auto maximum=maximumEditorSize();
     const float scale=std::min({static_cast<float>(maximum.x)/2048.0f,
-                                static_cast<float>(maximum.y)/1366.0f,.40f});
+                                static_cast<float>(maximum.y)/1366.0f,.46f});
     return {juce::roundToInt(2048.0f*scale),juce::roundToInt(1366.0f*scale)};
 }
 juce::String bandPrefix(int i){return "band"+juce::String(i+1)+"_";}

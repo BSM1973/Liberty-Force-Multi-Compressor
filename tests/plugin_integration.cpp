@@ -91,11 +91,14 @@ int main() {
             return fail("Preset browser load failed");
         ForceMultiCompressorAudioProcessor expected;
         expected.setCurrentProgram(0);
-        const float initialInput=expected.state.getRawParameterValue("input")->load();
-        if(!setParameter(uiProcessor,"input",initialInput<5.0f?6.0f:-6.0f))return fail("Cannot edit preset for reload test");
+        // Factory presets own the band parameters, not the global input/output trim.
+        const float threshold=expected.state.getRawParameterValue("band1_threshold")->load();
+        if(!setParameter(uiProcessor,"band1_threshold",threshold>-40.0f?-48.0f:-12.0f)
+           ||!setParameter(uiProcessor,"input",6.0f)||!setParameter(expected,"input",6.0f))
+            return fail("Cannot edit preset for reload test");
         browser->onClick();search->setText(uiProcessor.getProgramName(0),false);search->onTextChange();
         list->getModel()->returnKeyPressed(0);
-        if(!parameterStateMatches(uiProcessor,expected))return fail("Reloading same preset did not restore its parameters");
+        if(!parameterStateMatches(uiProcessor,expected)||!parameterNear(uiProcessor,"input",6.0f))return fail("Preset reload or global trim preservation failed");
         editor->setBoundsConstrained({0,0,limits->getMaximumWidth(),limits->getMaximumHeight()});
         if(editor->getWidth()>limits->getMaximumWidth()||editor->getHeight()>limits->getMaximumHeight()
            ||std::abs(editor->getHeight()-editor->getWidth()*1366.0/2048.0)>2.0)

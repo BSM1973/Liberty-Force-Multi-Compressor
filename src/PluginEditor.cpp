@@ -146,6 +146,13 @@ ForceMultiCompressorAudioProcessorEditor::ForceMultiCompressorAudioProcessorEdit
     browserSearch.setComponentID("force-preset-search");
     browserSearch.setTextToShowWhenEmpty("Search presets...",muted);browserSearch.setFont(interfaceFont(14));
     browserSearch.onTextChange=[this]{refreshPresetBrowser();};
+    browserCategory.setComponentID("force-preset-category");
+    browserCategory.addItem("All categories",1);
+    const char* categories[]={"Vocal","Drum Bus","Kick & Bass","Bass Guitar","Electric Guitar","Acoustic","Piano & Keys","Mix Bus","Mastering","Broadcast"};
+    for(int i=0;i<10;++i)browserCategory.addItem(categories[i],i+2);
+    browserCategory.setSelectedId(1,juce::dontSendNotification);
+    browserCategory.onChange=[this]{refreshPresetBrowser();};
+    browserPanel.addAndMakeVisible(browserCategory);
     browserSearch.onReturnKey=[this]{loadBrowserRow(browserList.getSelectedRow());};
     browserSearch.onEscapeKey=[this]{browserPanel.setVisible(false);};
     browserClose.onClick=[this]{browserPanel.setVisible(false);};
@@ -404,6 +411,8 @@ void ForceMultiCompressorAudioProcessorEditor::refreshPresetBrowser(){
     const auto query=browserSearch.getText().trim();
     for(int i=0;i<presetBox.getNumItems();++i){
         const int id=presetBox.getItemId(i);if(id==101)continue;
+        const int category=browserCategory.getSelectedId()-2;
+        if(category>=0&&(id>100||(id-1)/10!=category))continue;
         if(browserFilter==1&&id>100)continue;
         if(browserFilter==2&&id<200)continue;
         if(browserFilter==3&&!favoriteKeys.contains(presetKeyForId(id)))continue;
@@ -456,7 +465,7 @@ void ForceMultiCompressorAudioProcessorEditor::layoutPresetBrowser(){
     browserPanel.setBounds((getWidth()-w)/2,(getHeight()-h)/2,w,h);
     auto r=browserPanel.getLocalBounds().reduced(12);
     auto top=r.removeFromTop(30);browserClose.setBounds(top.removeFromRight(76));top.removeFromRight(8);browserCount.setBounds(top.removeFromRight(86));browserTitle.setBounds(top);
-    r.removeFromTop(6);browserSearch.setBounds(r.removeFromTop(30));r.removeFromTop(6);
+    r.removeFromTop(6);auto searchRow=r.removeFromTop(30);browserCategory.setBounds(searchRow.removeFromRight(std::min(180,searchRow.getWidth()/3)));searchRow.removeFromRight(8);browserSearch.setBounds(searchRow);r.removeFromTop(6);
     auto filters=r.removeFromTop(28);
     for(int i=0;i<4;++i){const int part=filters.getWidth()/(4-i);browserFilters[(size_t)i].setBounds(filters.removeFromLeft(part).reduced(2,0));}
     r.removeFromTop(7);auto bottom=r.removeFromBottom(32);browserLoad.setBounds(bottom.removeFromRight(76));bottom.removeFromRight(6);browserStar.setBounds(bottom.removeFromRight(102));browserDetail.setBounds(bottom.reduced(3,0));r.removeFromBottom(7);browserList.setBounds(r);

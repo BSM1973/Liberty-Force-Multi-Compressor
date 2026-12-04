@@ -122,6 +122,7 @@ private:
     PresetPanel browserPanel;
     juce::Label browserTitle,browserCount,browserDetail;
     juce::TextEditor browserSearch;
+    juce::ComboBox browserCategory;
     juce::TextButton browserButton{"BROWSE"},browserClose{"CLOSE"},browserLoad{"LOAD"},browserStar{"FAVORITE"};
     std::array<juce::TextButton,4> browserFilters;
     int browserFilter=0;

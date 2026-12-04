@@ -82,6 +82,11 @@ int main() {
         if(!panel->isVisible()||!filter||!search||!list||!list->getModel())return fail("Preset browser did not open");
         filter->onClick();
         if(list->getModel()->getNumRows()!=100)return fail("Factory browser count incorrect");
+        auto* category=dynamic_cast<juce::ComboBox*>(panel->findChildWithID("force-preset-category"));
+        if(!category)return fail("Category selector missing");
+        for(int id=2;id<=11;++id){category->setSelectedId(id,juce::sendNotificationSync);if(list->getModel()->getNumRows()!=10)return fail("Factory category count incorrect");}
+        category->setSelectedId(1,juce::sendNotificationSync);
+        if(list->getModel()->getNumRows()!=100)return fail("Category reset failed");
         search->setText("zzzz-no-preset-zzzz",false);search->onTextChange();
         if(list->getModel()->getNumRows()!=0)return fail("Preset search empty state failed");
         search->setText(uiProcessor.getProgramName(0),false);search->onTextChange();

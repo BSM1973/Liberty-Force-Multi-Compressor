@@ -60,7 +60,7 @@ jobs:
             executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$bundle/Contents/Info.plist")
             binary="$bundle/Contents/MacOS/$executable"
             test -x "$binary"
-            lipo -verify_arch arm64 "$binary"
+            lipo "$binary" -verify_arch arm64
             codesign --verify --strict --verbose=2 "$bundle"
             ls -l "$binary" | tee -a reports/distribution-macos.txt
             file "$binary" | tee -a reports/distribution-macos.txt

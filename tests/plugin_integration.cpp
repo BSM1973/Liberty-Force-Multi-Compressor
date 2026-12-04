@@ -301,6 +301,23 @@ int main() {
             const int width=std::min(requested,limits->getMaximumWidth());
             const int height=std::min(juce::roundToInt(width*1366.0/2048.0),limits->getMaximumHeight());
             editor->setBoundsConstrained({0,0,width,height});
+            // Check the entire preset toolbar and the two primary menus at each achievable editor size.
+            const char* toolbarIds[]={"force-preset-previous","force-preset-browser","force-preset-next","force-header-favorite","force-header-save","force-global-menu-0","force-global-menu-1"};
+            std::array<juce::Component*,7> toolbar{};
+            for(size_t i=0;i<toolbar.size();++i){
+                toolbar[i]=editor->findChildWithID(toolbarIds[i]);
+                if(!toolbar[i]||!toolbar[i]->isVisible()||toolbar[i]->getBounds().isEmpty()||!editor->getLocalBounds().contains(toolbar[i]->getBounds()))
+                    return fail("Preset toolbar component outside editor");
+                for(size_t j=0;j<i;++j)if(toolbar[i]->getBounds().intersects(toolbar[j]->getBounds()))
+                    return fail("Preset toolbar or primary menus overlap");
+            }
+            const auto closedImage=editor->createComponentSnapshot(editor->getLocalBounds(),true,1.0f);
+            if(!closedImage.isValid())return fail("Closed editor snapshot failed");
+            const auto closedPng=reportFolder.getChildFile("force-toolbar-"+juce::String(requested)+".png");
+            if(closedPng.existsAsFile()&&!closedPng.deleteFile())return fail("Cannot replace toolbar snapshot");
+            {juce::FileOutputStream stream(closedPng);juce::PNGImageFormat format;
+            if(!stream.openedOk()||!format.writeImageToStream(closedImage,stream))return fail("Cannot write toolbar snapshot");
+            stream.flush();}
             browser->onClick();
             if(!panel->isVisible()||!editor->getLocalBounds().contains(panel->getBounds()))return fail("Browser extends outside editor");
             for(int i=0;i<panel->getNumChildComponents();++i){

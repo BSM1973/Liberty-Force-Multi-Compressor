@@ -123,6 +123,21 @@ jobs:
           New-Item -ItemType Directory -Force reports | Out-Null
           & ".\\pluginval-bin\\pluginval.exe" validate --strictness-level 5 --skip-gui-tests --junit-xml reports/pluginval-windows-vst3.xml "dist-check/Force Multi Compressor.vst3"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Audit macOS bundle identity and version
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected=$(sed -nE 's/^project\(ForceMultiCompressor VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)
+          test -n "$expected"
+          for bundle in "dist-check/AU/Force Multi Compressor.component" "dist-check/VST3/Force Multi Compressor.vst3"; do
+            plist="$bundle/Contents/Info.plist"
+            identifier=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")
+            version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")
+            test "$identifier" = "com.libertymusicsoftware.forcemulticompressor"
+            test "$version" = "$expected"
+            printf '%s | %s | %s\n' "$bundle" "$identifier" "$version" | tee -a reports/distribution-identity.txt
+          done
       - name: Generate macOS distribution checksums
         if: runner.os == 'macOS'
         shell: bash

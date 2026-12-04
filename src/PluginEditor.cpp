@@ -146,6 +146,10 @@ ForceMultiCompressorAudioProcessorEditor::ForceMultiCompressorAudioProcessorEdit
     browserSearch.setComponentID("force-preset-search");
     browserSearch.setTextToShowWhenEmpty("Search presets...",muted);browserSearch.setFont(interfaceFont(14));
     browserSearch.onTextChange=[this]{refreshPresetBrowser();};
+    browserClear.setComponentID("force-preset-clear");
+    browserClear.setTooltip("Clear search and category");
+    browserClear.onClick=[this]{browserSearch.setText("",false);browserCategory.setSelectedId(1,juce::dontSendNotification);refreshPresetBrowser();};
+    browserPanel.addAndMakeVisible(browserClear);
     browserCategory.setComponentID("force-preset-category");
     browserCategory.addItem("All categories",1);
     const char* categories[]={"Vocal","Drum Bus","Kick & Bass","Bass Guitar","Electric Guitar","Acoustic","Piano & Keys","Mix Bus","Mastering","Broadcast"};
@@ -494,7 +498,7 @@ void ForceMultiCompressorAudioProcessorEditor::layoutPresetBrowser(){
     browserPanel.setBounds((getWidth()-w)/2,(getHeight()-h)/2,w,h);
     auto r=browserPanel.getLocalBounds().reduced(12);
     auto top=r.removeFromTop(30);browserClose.setBounds(top.removeFromRight(76));top.removeFromRight(8);browserCount.setBounds(top.removeFromRight(86));browserTitle.setBounds(top);
-    r.removeFromTop(6);auto searchRow=r.removeFromTop(30);browserCategory.setBounds(searchRow.removeFromRight(std::min(180,searchRow.getWidth()/3)));searchRow.removeFromRight(8);browserSearch.setBounds(searchRow);r.removeFromTop(6);
+    r.removeFromTop(6);auto searchRow=r.removeFromTop(30);browserCategory.setBounds(searchRow.removeFromRight(std::min(180,searchRow.getWidth()/3)));searchRow.removeFromRight(6);browserClear.setBounds(searchRow.removeFromRight(std::min(62,searchRow.getWidth()/4)));searchRow.removeFromRight(6);browserSearch.setBounds(searchRow);r.removeFromTop(6);
     auto filters=r.removeFromTop(28);
     for(int i=0;i<4;++i){const int part=filters.getWidth()/(4-i);browserFilters[(size_t)i].setBounds(filters.removeFromLeft(part).reduced(2,0));}
     r.removeFromTop(7);auto bottom=r.removeFromBottom(32);browserLoad.setBounds(bottom.removeFromRight(76));bottom.removeFromRight(6);browserStar.setBounds(bottom.removeFromRight(102));browserDetail.setBounds(bottom.reduced(3,0));r.removeFromBottom(7);browserList.setBounds(r);

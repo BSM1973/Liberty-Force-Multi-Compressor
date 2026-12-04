@@ -86,8 +86,11 @@ int main() {
         auto* category=dynamic_cast<juce::ComboBox*>(panel->findChildWithID("force-preset-category"));
         if(!category)return fail("Category selector missing");
         for(int id=2;id<=11;++id){category->setSelectedId(id,juce::sendNotificationSync);if(list->getModel()->getNumRows()!=10)return fail("Factory category count incorrect");}
-        category->setSelectedId(1,juce::sendNotificationSync);
-        if(list->getModel()->getNumRows()!=100)return fail("Category reset failed");
+        auto* clear=dynamic_cast<juce::TextButton*>(panel->findChildWithID("force-preset-clear"));
+        if(!clear||!clear->onClick)return fail("Clear search control missing");
+        search->setText("no match zzz",false);search->onTextChange();
+        clear->onClick();
+        if(search->getText().isNotEmpty()||category->getSelectedId()!=1||list->getModel()->getNumRows()!=100)return fail("Category and search reset failed");
         search->setText("zzzz-no-preset-zzzz",false);search->onTextChange();
         if(list->getModel()->getNumRows()!=0)return fail("Preset search empty state failed");
         search->setText(uiProcessor.getProgramName(0),false);search->onTextChange();

@@ -157,6 +157,7 @@ ForceMultiCompressorAudioProcessorEditor::ForceMultiCompressorAudioProcessorEdit
     browserSearch.onEscapeKey=[this]{browserPanel.setVisible(false);};
     browserClose.onClick=[this]{browserPanel.setVisible(false);};
     browserLoad.onClick=[this]{loadBrowserRow(browserList.getSelectedRow());};
+    browserStar.setComponentID("force-preset-favorite");
     browserStar.onClick=[this]{
         const int row=browserList.getSelectedRow();if(row<0||row>=getNumRows())return;
         const auto key=presetKeyForId(browserRows[(size_t)row]);if(key.isEmpty())return;
@@ -167,7 +168,7 @@ ForceMultiCompressorAudioProcessorEditor::ForceMultiCompressorAudioProcessorEdit
     for(int i=0;i<4;++i){
         auto& button=browserFilters[(size_t)i];button.setButtonText(filterNames[i]);
         button.setComponentID(juce::String("force-preset-filter-")+juce::String(i));
-        button.onClick=[this,i]{browserFilter=i;refreshPresetBrowser();};
+        button.onClick=[this,i]{browserFilter=i;if(i==2)browserCategory.setSelectedId(1,juce::dontSendNotification);refreshPresetBrowser();};
         browserPanel.addAndMakeVisible(button);
     }
     browserList.setComponentID("force-preset-list");
@@ -393,7 +394,7 @@ void ForceMultiCompressorAudioProcessorEditor::saveFavoriteState() const{
     const auto file=favoriteStateFile();file.getParentDirectory().createDirectory();file.replaceWithText(favoriteKeys.joinIntoString("\n"));
 }
 void ForceMultiCompressorAudioProcessorEditor::refreshFavoriteButton(){
-    const auto key=selectedPresetKey();favorite=!key.isEmpty()&&favoriteKeys.contains(key);favoriteButton.setButtonText(favorite?"FAV*":"FAV");favoriteButton.setEnabled(key.isNotEmpty());
+    const auto key=selectedPresetKey();favorite=!key.isEmpty()&&favoriteKeys.contains(key);favoriteButton.setButtonText(favorite?"FAV*":"FAV");favoriteButton.setToggleState(favorite,juce::dontSendNotification);favoriteButton.setEnabled(key.isNotEmpty());
     browserButton.setButtonText(juce::String("PRESET  /  ")+presetBox.getText());
     if(browserPanel.isVisible())refreshPresetBrowser();
 }
@@ -435,10 +436,11 @@ void ForceMultiCompressorAudioProcessorEditor::refreshPresetBrowser(){
 void ForceMultiCompressorAudioProcessorEditor::selectedRowsChanged(int row){
     const bool valid=row>=0&&row<getNumRows();
     browserLoad.setEnabled(valid);browserStar.setEnabled(valid);
-    if(!valid){browserDetail.setText("No matching presets",juce::dontSendNotification);browserStar.setButtonText("FAVORITE");return;}
+    if(!valid){browserDetail.setText("No matching presets",juce::dontSendNotification);browserStar.setButtonText("FAVORITE");browserStar.setToggleState(false,juce::dontSendNotification);return;}
     const int id=browserRows[(size_t)row];
     browserDetail.setText(presetNameForId(id)+(id<=100?"  /  FACTORY":"  /  USER"),juce::dontSendNotification);
-    browserStar.setButtonText(favoriteKeys.contains(presetKeyForId(id))?"REMOVE FAV":"ADD FAV");
+    const bool starred=favoriteKeys.contains(presetKeyForId(id));
+    browserStar.setButtonText(starred?"REMOVE FAV":"ADD FAV");browserStar.setToggleState(starred,juce::dontSendNotification);
 }
 void ForceMultiCompressorAudioProcessorEditor::paintListBoxItem(int row,juce::Graphics& g,int width,int height,bool selected){
     if(row<0||row>=getNumRows())return;
@@ -452,7 +454,12 @@ void ForceMultiCompressorAudioProcessorEditor::paintListBoxItem(int row,juce::Gr
     g.setColour(muted);g.setFont(interfaceFont(10,juce::Font::bold));
     g.drawFittedText(id<=100?"FACTORY":"USER",type,juce::Justification::centredRight,1);
     auto badge=r.removeFromRight(std::min(28,r.getWidth()/4));
-    if(favoriteKeys.contains(presetKeyForId(id))){g.setColour(accents[0]);g.drawFittedText("FAV",badge,juce::Justification::centred,1);}
+    const bool starred=favoriteKeys.contains(presetKeyForId(id));
+    juce::Path star;
+    const float radius=std::min(7.0f,(float)badge.getHeight()*.36f);
+    star.addStar(badge.toFloat().getCentre(),5,radius*.46f,radius);
+    g.setColour(starred?accents[0]:muted.withAlpha(.65f));
+    if(starred)g.fillPath(star);else g.strokePath(star,juce::PathStrokeType(1.0f));
     g.setColour(selected?juce::Colour(0xffe6f4f1):ink);g.setFont(interfaceFont(14,selected?juce::Font::bold:juce::Font::plain));
     g.drawFittedText(presetNameForId(id),r,juce::Justification::centredLeft,1);
 }

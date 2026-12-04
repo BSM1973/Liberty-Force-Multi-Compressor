@@ -86,8 +86,9 @@ ForceMultiCompressorAudioProcessorEditor::ForceMultiCompressorAudioProcessorEdit
         menu.addItem(4,"Fit current screen");
         menu.addSeparator();
         menu.addItem(5,juce::String("Current: ")+juce::String(getWidth())+" x "+juce::String(getHeight()),false);
+        const juce::Component::SafePointer<ForceMultiCompressorAudioProcessorEditor> safe(this);
         menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&sizeButton),
-            [safe=juce::Component::SafePointer<ForceMultiCompressorAudioProcessorEditor>(this)](int choice){
+            [safe](int choice){
                 if(safe==nullptr||choice<1||choice>4)return;
                 const auto maximum=maximumEditorSize(safe.getComponent());
                 const int width=choice==1?960:choice==2?defaultEditorWidth:choice==3?1344:maximum.x;

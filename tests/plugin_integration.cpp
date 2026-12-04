@@ -631,6 +631,39 @@ int main() {
         ++qualifiedConfigurations;
     }
     std::cout<<"Small buffer DSP configurations qualified: "<<qualifiedConfigurations<<"\n";
+    // Reuse a single instance as hosts do when changing audio devices or project rates.
+    {
+        ForceMultiCompressorAudioProcessor reused;
+        reused.setCurrentProgram(17);
+        ForceMultiCompressorAudioProcessor reference;
+        reference.setCurrentProgram(17);
+        int cycles=0;
+        for(double rate:rates)for(int blockSize:{32,128,512}){
+            const int mode=cycles%3;
+            if(!setParameter(reused,"oversampling",(float)mode)||!setParameter(reference,"oversampling",(float)mode))
+                return fail("Cannot configure lifecycle test");
+            reused.prepareToPlay(rate,blockSize);
+            juce::AudioBuffer<float> signal(2,blockSize);
+            juce::MidiBuffer midi;
+            double energy=0.0;
+            for(int block=0;block<32;++block){
+                for(int channel=0;channel<2;++channel)for(int sample=0;sample<blockSize;++sample){
+                    const double time=(block*blockSize+sample)/rate;
+                    signal.setSample(channel,sample,(float)(.2*std::sin(6.283185307179586*997.0*time+channel*.2)));
+                }
+                reused.processBlock(signal,midi);
+                for(int channel=0;channel<2;++channel)for(int sample=0;sample<blockSize;++sample){
+                    const auto output=signal.getSample(channel,sample);
+                    if(!std::isfinite(output))return fail("Lifecycle test produced nonfinite audio");
+                    if(block>=16)energy+=(double)output*output;
+                }
+            }
+            if(energy<=1.0e-8||!parameterStateMatches(reused,reference))return fail("Lifecycle audio or parameter preservation failed");
+            reused.releaseResources();
+            ++cycles;
+        }
+        std::cout<<"Audio device reconfiguration cycles qualified: "<<cycles<<"\n";
+    }
     auto runTransparentCheck = [](int oversamplingMode, bool useBypass) {
         ForceMultiCompressorAudioProcessor audioProcessor;
         if (!setParameter(audioProcessor, "input", 0.0f)

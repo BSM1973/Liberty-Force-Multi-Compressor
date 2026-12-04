@@ -73,6 +73,25 @@ jobs:
           if (!(Test-Path "$root/VST3/Force Multi Compressor.vst3")) { throw "VST3 bundle missing" }
           New-Item -ItemType Directory -Force dist | Out-Null
           Compress-Archive -Path "$root/VST3/Force Multi Compressor.vst3" -DestinationPath "dist/Force-Multi-Compressor-VST3-Windows-x64.zip"
+      - name: Verify extracted Windows distribution archive
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force dist-check, reports | Out-Null
+          Expand-Archive -LiteralPath 'dist/Force-Multi-Compressor-VST3-Windows-x64.zip' -DestinationPath dist-check -Force
+          $bundle = 'dist-check/Force Multi Compressor.vst3'
+          $binary = Join-Path $bundle 'Contents/x86_64-win/Force Multi Compressor.vst3'
+          if (!(Test-Path -LiteralPath $binary -PathType Leaf)) { throw "Extracted Windows x64 binary missing" }
+          $original = 'build/ForceMultiCompressor_artefacts/Release/VST3/Force Multi Compressor.vst3/Contents/x86_64-win/Force Multi Compressor.vst3'
+          $actualHash = (Get-FileHash -LiteralPath $binary -Algorithm SHA256).Hash
+          if ($actualHash -ne (Get-FileHash -LiteralPath $original -Algorithm SHA256).Hash) { throw "Extracted binary hash mismatch" }
+          $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $binary).Path)
+          if ($bytes.Length -lt 64 -or [BitConverter]::ToUInt16($bytes,0) -ne 0x5A4D) { throw "Invalid PE header" }
+          $pe = [BitConverter]::ToInt32($bytes,60)
+          if ($pe -lt 64 -or $pe -gt ($bytes.Length - 6)) { throw "Invalid PE offset" }
+          if ([BitConverter]::ToUInt32($bytes,$pe) -ne 0x4550 -or [BitConverter]::ToUInt16($bytes,$pe+4) -ne 0x8664) { throw "Not a Windows x64 PE binary" }
+          "Windows x64 SHA256: $actualHash" | Tee-Object -FilePath reports/distribution-windows.txt
       - name: Validate macOS VST3 with pluginval
         if: runner.os == 'macOS'
         shell: bash
@@ -102,7 +121,7 @@ jobs:
           Invoke-WebRequest "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip" -OutFile pluginval.zip
           Expand-Archive pluginval.zip -DestinationPath pluginval-bin
           New-Item -ItemType Directory -Force reports | Out-Null
-          & ".\\pluginval-bin\\pluginval.exe" validate --strictness-level 5 --skip-gui-tests --junit-xml reports/pluginval-windows-vst3.xml "build/ForceMultiCompressor_artefacts/Release/VST3/Force Multi Compressor.vst3"
+          & ".\\pluginval-bin\\pluginval.exe" validate --strictness-level 5 --skip-gui-tests --junit-xml reports/pluginval-windows-vst3.xml "dist-check/Force Multi Compressor.vst3"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Upload macOS VST3 bundle
         if: runner.os == 'macOS'
@@ -125,7 +144,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Force-Multi-Compressor-VST3-Windows-x64
-          path: build/ForceMultiCompressor_artefacts/Release/VST3/Force Multi Compressor.vst3
+          path: dist/Force-Multi-Compressor-VST3-Windows-x64.zip
+          if-no-files-found: error
+          compression-level: 0
       - uses: actions/upload-artifact@v4
         if: always()
         with:

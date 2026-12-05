@@ -8,6 +8,23 @@ float finiteParameter(const std::atomic<float>* parameter,float fallback) noexce
 juce::String bandPrefix(int index){return "band"+juce::String(index+1)+"_";}
 juce::String crossId(int index){return "cross"+juce::String(index+1);}
 constexpr float crossDefaults[]={120.0f,1000.0f,5000.0f,10000.0f};
+// JUCE 8.0.10 AudioParameterBool retains fractional host values.
+// AudioParameterInt snaps its range; retain boolean metadata and the original parameter IDs.
+class SnappedBoolParameter final : public juce::AudioParameterInt {
+public:
+    SnappedBoolParameter(const juce::ParameterID& id,const juce::String& name,bool def)
+        :juce::AudioParameterInt(id,name,0,1,def?1:0,
+          juce::AudioParameterIntAttributes()
+            .withStringFromValueFunction([](int v,int){return v!=0?TRANS("On"):TRANS("Off");})
+            .withValueFromStringFunction([](const juce::String& text){
+                const auto lower=text.trim().toLowerCase();
+                if(lower==TRANS("on")||lower==TRANS("yes")||lower==TRANS("true"))return 1;
+                if(lower==TRANS("off")||lower==TRANS("no")||lower==TRANS("false"))return 0;
+                return text.getIntValue()!=0?1:0;
+            })){}
+    bool isBoolean() const override{return true;}
+    bool isDiscrete() const override{return true;}
+};
 }
 
 juce::String ForceMultiCompressorAudioProcessor::bandId(int band,const char* name){return bandPrefix(band)+name;}
@@ -15,7 +32,7 @@ APVTS::ParameterLayout ForceMultiCompressorAudioProcessor::createParameterLayout
     APVTS::ParameterLayout p;
     auto addFloat=[&](juce::String id,juce::String name,float lo,float hi,float step,float def){p.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{id,1},name,juce::NormalisableRange<float>(lo,hi,step),def));};
     auto addChoice=[&](juce::String id,juce::String name,juce::StringArray choices,int def){p.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{id,1},name,choices,def));};
-    auto addBool=[&](juce::String id,juce::String name,bool def){p.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{id,1},name,def));};
+    auto addBool=[&](juce::String id,juce::String name,bool def){p.add(std::make_unique<SnappedBoolParameter>(juce::ParameterID{id,1},name,def));};
     addFloat("input","Input",-24,24,.1f,0);addFloat("output","Output",-24,24,.1f,0);addFloat("wet","Dry Wet",0,100,.1f,100);addFloat("stereoLink","Stereo Link",0,100,.1f,100);
     addChoice("channelMode","Channel Mode",{"Stereo","Dual Mono","Mid / Side"},0);addChoice("oversampling","Oversampling",{"1x","2x","4x"},0);addChoice("bands","Bands",{"3","4","5"},1);addChoice("slope","Slope",{"12 dB/oct","24 dB/oct","36 dB/oct","48 dB/oct"},1);addBool("bypass","Bypass",false);
     for(int i=0;i<4;++i)addFloat(crossId(i),"Crossover "+juce::String(i+1),20,20000,1,crossDefaults[i]);

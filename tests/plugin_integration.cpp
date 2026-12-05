@@ -52,6 +52,28 @@ bool parameterStateMatches(const ForceMultiCompressorAudioProcessor& source,
 }
 
 int main() {
+    // Every boolean remains a two-step host parameter, including after fractional host writes and state recall.
+    {
+        auto source=std::make_unique<ForceMultiCompressorAudioProcessor>();
+        auto restored=std::make_unique<ForceMultiCompressorAudioProcessor>();
+        int boolCount=0;
+        for(auto* param:source->getParameters()){
+            if(!param->isBoolean())continue;
+            ++boolCount;
+            if(!param->isDiscrete()||param->getNumSteps()!=2)return fail("Boolean metadata changed");
+            for(float value:{0.0f,.17f,.49f,.5f,.74f,1.0f}){
+                const float expected=value>=.5f?1.0f:0.0f;
+                param->setValueNotifyingHost(value);
+                if(param->getValue()!=expected)return fail("Fractional boolean was not snapped");
+                juce::MemoryBlock state;
+                source->getStateInformation(state);
+                restored->setStateInformation(state.getData(),(int)state.getSize());
+                if(!parameterStateMatches(*source,*restored))return fail("Boolean state recall mismatch");
+            }
+        }
+        if(boolCount!=26)return fail("Boolean parameter count changed");
+        std::cout<<"26 boolean parameters qualified with fractional host values and state recall"<<std::endl;
+    }
     // Exercise the real JUCE editor, not just DSP or the archive.
     {
         juce::ScopedJuceInitialiser_GUI gui;

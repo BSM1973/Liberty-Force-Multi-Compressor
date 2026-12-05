@@ -1,7 +1,7 @@
 name: Force Multi Compressor — Native Builds
 on:
   push:
-    branches: [main]
+    branches: [main, "qa/force-gold-master-repeat"]
   workflow_dispatch:
   schedule:
     # Hourly builds in UTC through 08:00 Paris on 2026-12-04.
@@ -25,12 +25,20 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - name: Confirm frozen Gold Master source identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD:src)" = "1733658a5a4524484c92569c8405eacf455d34eb"
+          test "$(git rev-parse HEAD:tests)" = "69a4d39e8439f68b2c1f0cc67f8c6f7ae71e5501"
+          test "$(git rev-parse HEAD:CMakeLists.txt)" = "117ef9e8a20c92b9b3b85cfa181f2fe2f793a39a"
+          echo "Frozen v0.2.7 production source and test suite confirmed"
       - name: Configure
         run: cmake -S . -B build ${{ matrix.cmake_args }} -DCMAKE_BUILD_TYPE=Release
       - name: Build plug-in and DSP tests
         run: cmake --build build --config Release --parallel 2
       - name: Run DSP tests
-        run: ctest --test-dir build -C Release --output-on-failure
+        run: ctest --test-dir build -C Release --output-on-failure --repeat until-fail:3
       - name: Package macOS AU and VST3
         if: runner.os == 'macOS'
         shell: bash
@@ -97,7 +105,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          curl -L "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_macOS.zip" -o pluginval.zip
+          curl --fail --location --retry 5 --retry-all-errors --connect-timeout 20 --max-time 180 --retry-max-time 300 "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_macOS.zip" -o pluginval.zip
           unzip -q pluginval.zip -d pluginval-bin
           tool="pluginval-bin/pluginval.app/Contents/MacOS/pluginval"
           chmod +x "$tool"
@@ -118,7 +126,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          Invoke-WebRequest "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip" -OutFile pluginval.zip
+          Invoke-WebRequest "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip" -OutFile pluginval.zip -MaximumRetryCount 5 -RetryIntervalSec 10 -TimeoutSec 180
           Expand-Archive pluginval.zip -DestinationPath pluginval-bin
           New-Item -ItemType Directory -Force reports | Out-Null
           & ".\\pluginval-bin\\pluginval.exe" validate --strictness-level 10 --junit-xml reports/pluginval-windows-vst3.xml "dist-check/Force Multi Compressor.vst3"

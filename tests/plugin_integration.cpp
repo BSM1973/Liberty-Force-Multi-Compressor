@@ -664,6 +664,35 @@ int main() {
         }
         std::cout<<"Audio device reconfiguration cycles qualified: "<<cycles<<"\n";
     }
+    // Host blocks can vary between callbacks, while remaining within the prepared maximum.
+    int variableBlockCases=0;
+    for(double rate:rates)for(int mode=0;mode<3;++mode){
+        ForceMultiCompressorAudioProcessor variable;
+        variable.setCurrentProgram(17);
+        if(!setParameter(variable,"oversampling",(float)mode))return fail("Cannot configure variable blocks");
+        variable.prepareToPlay(rate,512);
+        const int latency=variable.getLatencySamples();
+        juce::MidiBuffer midi;
+        int offset=0;
+        double energy=0;
+        constexpr int sequence[]={32,64,127,256,511,128,512,1,16,63,255};
+        for(int repeat=0;repeat<4;++repeat)for(int count:sequence){
+            juce::AudioBuffer<float> signal(2,count);
+            for(int ch=0;ch<2;++ch)for(int i=0;i<count;++i)
+                signal.setSample(ch,i,(float)(.2*std::sin(6.283185307179586*997.0*(offset+i)/rate+ch*.2)));
+            variable.processBlock(signal,midi);
+            if(variable.getLatencySamples()!=latency)return fail("Variable block size changed reported latency");
+            for(int ch=0;ch<2;++ch)for(int i=0;i<count;++i){
+                const float sample=signal.getSample(ch,i);
+                if(!std::isfinite(sample))return fail("Variable block emitted nonfinite audio");
+                if(repeat>0)energy+=(double)sample*sample;
+            }
+            offset+=count;
+        }
+        if(energy<=1.0e-8)return fail("Variable blocks produced silence");
+        ++variableBlockCases;
+    }
+    std::cout<<"Variable block configurations qualified: "<<variableBlockCases<<"\n";
     auto runTransparentCheck = [](int oversamplingMode, bool useBypass) {
         ForceMultiCompressorAudioProcessor audioProcessor;
         if (!setParameter(audioProcessor, "input", 0.0f)

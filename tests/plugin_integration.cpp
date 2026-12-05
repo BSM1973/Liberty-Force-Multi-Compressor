@@ -3,6 +3,7 @@
 #include <cmath>
 #include <iostream>
 #include <limits>
+#include <thread>
 
 namespace {
 int fail(const char* message) {
@@ -738,6 +739,94 @@ int main() {
                 return fail("Independent instance parameter mismatch");
         }
         std::cout<<"Independent processor instances qualified across 64 blocks\n";
+    }
+    // Identical sample stream, distinct host callback partitions, settled settings.
+    for(int mode=0;mode<3;++mode){
+        auto fixed=std::make_unique<ForceMultiCompressorAudioProcessor>();
+        auto varied=std::make_unique<ForceMultiCompressorAudioProcessor>();
+        for(auto* proc:{fixed.get(),varied.get()}){
+            proc->setCurrentProgram(17);
+            if(!setParameter(*proc,"oversampling",(float)mode))return fail("Cannot configure partition audit");
+            proc->prepareToPlay(48000.0,512);
+        }
+        constexpr int total=8192;
+        juce::AudioBuffer<float> fixedOutput(2,total),variedOutput(2,total);
+        auto render=[&](ForceMultiCompressorAudioProcessor& proc,juce::AudioBuffer<float>& result,bool variable){
+            constexpr int sizes[]={1,63,128,255,511,32,512,127};
+            int offset=0,index=0;juce::MidiBuffer midi;
+            while(offset<total){
+                int count=std::min(total-offset,variable?sizes[index++%8]:256);
+                juce::AudioBuffer<float> block(2,count);
+                for(int ch=0;ch<2;++ch)for(int i=0;i<count;++i){
+                    const double time=(offset+i)/48000.0;
+                    block.setSample(ch,i,(float)(.17*std::sin(6.283185307179586*997.0*time+ch*.2)+.09*std::sin(6.283185307179586*89.0*time)));
+                }
+                proc.processBlock(block,midi);
+                for(int ch=0;ch<2;++ch)result.copyFrom(ch,offset,block,ch,0,count);
+                offset+=count;
+            }
+        };
+        render(*fixed,fixedOutput,false);render(*varied,variedOutput,true);
+        double squaredError=0,squaredReference=0;float peakDifference=0;
+        for(int ch=0;ch<2;++ch)for(int i=2048;i<total;++i){
+            const auto x=fixedOutput.getSample(ch,i),y=variedOutput.getSample(ch,i);
+            if(!std::isfinite(x)||!std::isfinite(y))return fail("Nonfinite partition audit output");
+            const auto difference=x-y;peakDifference=std::max(peakDifference,std::abs(difference));
+            squaredError+=(double)difference*difference;squaredReference+=(double)x*x;
+        }
+        const double relativeRms=std::sqrt(squaredError/std::max(1.0e-12,squaredReference));
+        std::cout<<"Partition audit mode "<<mode<<": peak "<<peakDifference<<", relative RMS "<<relativeRms<<std::endl;
+        if(squaredReference<=1.0e-8||relativeRms>1.0e-3||peakDifference>1.0e-3f)
+            return fail("Host block partition changes settled audio beyond tolerance");
+    }
+    // Compare true concurrent DSP callbacks against independent sequential reference renders.
+    {
+        constexpr int instances=4,blocks=64,blockSize=128;
+        std::array<std::unique_ptr<ForceMultiCompressorAudioProcessor>,instances> parallel,serial;
+        std::array<juce::AudioBuffer<float>,instances> actual,expected;
+        for(int n=0;n<instances;++n){
+            parallel[n]=std::make_unique<ForceMultiCompressorAudioProcessor>();
+            serial[n]=std::make_unique<ForceMultiCompressorAudioProcessor>();
+            for(auto* proc:{parallel[n].get(),serial[n].get()}){
+                proc->setCurrentProgram(n*23);
+                if(!setParameter(*proc,"oversampling",(float)(n%3)))return fail("Cannot configure concurrent processor");
+                proc->prepareToPlay(48000.0,blockSize);
+            }
+            actual[n].setSize(2,blocks*blockSize);
+            expected[n].setSize(2,blocks*blockSize);
+        }
+        auto render=[&](int n,ForceMultiCompressorAudioProcessor& proc,juce::AudioBuffer<float>& result){
+            juce::MidiBuffer midi;juce::AudioBuffer<float> signal(2,blockSize);
+            for(int block=0;block<blocks;++block){
+                for(int ch=0;ch<2;++ch)for(int i=0;i<blockSize;++i)
+                    signal.setSample(ch,i,.17f*std::sin((float)(block*blockSize+i)*(.025f+.013f*n)+ch*.2f));
+                proc.processBlock(signal,midi);
+                for(int ch=0;ch<2;++ch)result.copyFrom(ch,block*blockSize,signal,ch,0,blockSize);
+            }
+        };
+        for(int n=0;n<instances;++n)render(n,*serial[n],expected[n]);
+        std::array<std::thread,instances> workers;
+        std::atomic<int> ready{0};std::atomic<bool> start{false};
+        for(int n=0;n<instances;++n)workers[n]=std::thread([&,n]{
+            ready.fetch_add(1,std::memory_order_release);
+            while(!start.load(std::memory_order_acquire))std::this_thread::yield();
+            render(n,*parallel[n],actual[n]);
+        });
+        while(ready.load(std::memory_order_acquire)!=instances)std::this_thread::yield();
+        start.store(true,std::memory_order_release);
+        for(auto& worker:workers)worker.join();
+        for(int n=0;n<instances;++n){
+            double energy=0;
+            for(int ch=0;ch<2;++ch)for(int i=0;i<blocks*blockSize;++i){
+                const auto x=actual[n].getSample(ch,i),y=expected[n].getSample(ch,i);
+                if(!std::isfinite(x)||!std::isfinite(y)||std::abs(x-y)>1.0e-6f)
+                    return fail("Concurrent instance output differs from serial reference");
+                energy+=(double)x*x;
+            }
+            if(energy<=1.0e-8||!parameterStateMatches(*parallel[n],*serial[n]))
+                return fail("Concurrent instance state or energy mismatch");
+        }
+        std::cout<<"Four concurrent processors compared against serial references across 256 callbacks"<<std::endl;
     }
     auto runTransparentCheck = [](int oversamplingMode, bool useBypass) {
         ForceMultiCompressorAudioProcessor audioProcessor;

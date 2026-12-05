@@ -828,6 +828,42 @@ int main() {
         }
         std::cout<<"Four concurrent processors compared against serial references across 256 callbacks"<<std::endl;
     }
+    // Host project reload: serialized settings must reproduce the same freshly prepared audio.
+    int restoredRenderCases=0;
+    for(int program:{0,17,53,99})for(int mode=0;mode<3;++mode){
+        auto original=std::make_unique<ForceMultiCompressorAudioProcessor>();
+        auto restored=std::make_unique<ForceMultiCompressorAudioProcessor>();
+        original->setCurrentProgram(program);
+        if(!setParameter(*original,"oversampling",(float)mode)
+           ||!setParameter(*original,"input",2.0f)
+           ||!setParameter(*original,"band1_threshold",-32.0f))
+            return fail("Cannot configure project reload render");
+        juce::MemoryBlock state;
+        original->getStateInformation(state);
+        restored->setStateInformation(state.getData(),(int)state.getSize());
+        if(!parameterStateMatches(*original,*restored))return fail("Project reload state mismatch");
+        original->prepareToPlay(48000.0,128);restored->prepareToPlay(48000.0,128);
+        juce::MidiBuffer midiA,midiB;
+        double energy=0;
+        for(int block=0;block<32;++block){
+            juce::AudioBuffer<float> a(2,128),b(2,128);
+            for(int ch=0;ch<2;++ch)for(int i=0;i<128;++i){
+                const float pos=(float)(block*128+i);
+                a.setSample(ch,i,.18f*std::sin(pos*.031f+ch*.1f)+.07f*std::sin(pos*.009f));
+            }
+            b.makeCopyOf(a);
+            original->processBlock(a,midiA);restored->processBlock(b,midiB);
+            for(int ch=0;ch<2;++ch)for(int i=0;i<128;++i){
+                const float x=a.getSample(ch,i),y=b.getSample(ch,i);
+                if(!std::isfinite(x)||!std::isfinite(y)||std::abs(x-y)>1.0e-6f)
+                    return fail("Project reload changed rendered audio");
+                energy+=(double)x*x;
+            }
+        }
+        if(energy<=1.0e-8)return fail("Project reload render was silent");
+        ++restoredRenderCases;
+    }
+    std::cout<<"Project reload audio equivalence configurations: "<<restoredRenderCases<<std::endl;
     auto runTransparentCheck = [](int oversamplingMode, bool useBypass) {
         ForceMultiCompressorAudioProcessor audioProcessor;
         if (!setParameter(audioProcessor, "input", 0.0f)

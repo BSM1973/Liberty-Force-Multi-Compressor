@@ -739,6 +739,45 @@ int main() {
         }
         std::cout<<"Independent processor instances qualified across 64 blocks\n";
     }
+    // Identical sample stream, distinct host callback partitions, settled settings.
+    for(int mode=0;mode<3;++mode){
+        auto fixed=std::make_unique<ForceMultiCompressorAudioProcessor>();
+        auto varied=std::make_unique<ForceMultiCompressorAudioProcessor>();
+        for(auto* proc:{fixed.get(),varied.get()}){
+            proc->setCurrentProgram(17);
+            if(!setParameter(*proc,"oversampling",(float)mode))return fail("Cannot configure partition audit");
+            proc->prepareToPlay(48000.0,512);
+        }
+        constexpr int total=8192;
+        juce::AudioBuffer<float> fixedOutput(2,total),variedOutput(2,total);
+        auto render=[&](ForceMultiCompressorAudioProcessor& proc,juce::AudioBuffer<float>& result,bool variable){
+            constexpr int sizes[]={1,63,128,255,511,32,512,127};
+            int offset=0,index=0;juce::MidiBuffer midi;
+            while(offset<total){
+                int count=std::min(total-offset,variable?sizes[index++%8]:256);
+                juce::AudioBuffer<float> block(2,count);
+                for(int ch=0;ch<2;++ch)for(int i=0;i<count;++i){
+                    const double time=(offset+i)/48000.0;
+                    block.setSample(ch,i,(float)(.17*std::sin(6.283185307179586*997.0*time+ch*.2)+.09*std::sin(6.283185307179586*89.0*time)));
+                }
+                proc.processBlock(block,midi);
+                for(int ch=0;ch<2;++ch)result.copyFrom(ch,offset,block,ch,0,count);
+                offset+=count;
+            }
+        };
+        render(*fixed,fixedOutput,false);render(*varied,variedOutput,true);
+        double squaredError=0,squaredReference=0;float peakDifference=0;
+        for(int ch=0;ch<2;++ch)for(int i=2048;i<total;++i){
+            const auto x=fixedOutput.getSample(ch,i),y=variedOutput.getSample(ch,i);
+            if(!std::isfinite(x)||!std::isfinite(y))return fail("Nonfinite partition audit output");
+            const auto difference=x-y;peakDifference=std::max(peakDifference,std::abs(difference));
+            squaredError+=(double)difference*difference;squaredReference+=(double)x*x;
+        }
+        const double relativeRms=std::sqrt(squaredError/std::max(1.0e-12,squaredReference));
+        std::cout<<"Partition audit mode "<<mode<<": peak "<<peakDifference<<", relative RMS "<<relativeRms<<std::endl;
+        if(squaredReference<=1.0e-8||relativeRms>1.0e-3||peakDifference>1.0e-3f)
+            return fail("Host block partition changes settled audio beyond tolerance");
+    }
     auto runTransparentCheck = [](int oversamplingMode, bool useBypass) {
         ForceMultiCompressorAudioProcessor audioProcessor;
         if (!setParameter(audioProcessor, "input", 0.0f)

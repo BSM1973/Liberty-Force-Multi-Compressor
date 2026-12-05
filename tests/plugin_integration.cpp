@@ -343,6 +343,41 @@ int main() {
         if(editor->getWidth()>limits->getMaximumWidth()||editor->getHeight()>limits->getMaximumHeight()
            ||std::abs(editor->getHeight()-editor->getWidth()*1366.0/2048.0)>2.0)
             return fail("Constrained resize failed");
+        // Exercise the existing header history controls in an isolated editor.
+        {
+            auto historyProcessor=std::make_unique<ForceMultiCompressorAudioProcessor>();
+            historyProcessor->setCurrentProgram(17);
+            std::unique_ptr<juce::AudioProcessorEditor> historyEditor(historyProcessor->createEditorIfNeeded());
+            juce::TextButton* undo=nullptr;juce::TextButton* redo=nullptr;
+            for(int i=0;i<historyEditor->getNumChildComponents();++i)
+                if(auto* button=dynamic_cast<juce::TextButton*>(historyEditor->getChildComponent(i))){
+                    if(button->getButtonText()=="UNDO")undo=button;
+                    if(button->getButtonText()=="REDO")redo=button;
+                }
+            if(!undo||!redo||!undo->onClick||!redo->onClick)return fail("History controls missing");
+            const float initial=historyProcessor->state.getRawParameterValue("input")->load();
+            auto settle=[](){
+                juce::Thread::sleep(50);juce::Timer::callPendingTimersSynchronously();
+                juce::Thread::sleep(350);juce::Timer::callPendingTimersSynchronously();
+            };
+            const float edit=initial>0?-4.0f:4.0f;
+            if(!setParameter(*historyProcessor,"input",edit))return fail("Cannot make history edit");
+            settle();
+            if(!undo->isEnabled()||redo->isEnabled())return fail("History buttons did not reflect committed edit");
+            undo->onClick();
+            if(!parameterNear(*historyProcessor,"input",initial)||!redo->isEnabled())return fail("Undo failed");
+            redo->onClick();
+            if(!parameterNear(*historyProcessor,"input",edit)||!undo->isEnabled())return fail("Redo failed");
+            undo->onClick();
+            const float branchEdit=edit>0?7.0f:-7.0f;
+            if(!setParameter(*historyProcessor,"input",branchEdit))return fail("Cannot make branched history edit");
+            settle();
+            if(redo->isEnabled()||!undo->isEnabled()||!parameterNear(*historyProcessor,"input",branchEdit))
+                return fail("New edit did not invalidate redo history");
+            undo->onClick();
+            if(!parameterNear(*historyProcessor,"input",initial))return fail("Branched undo failed");
+            std::cout<<"Undo, redo and history branch invalidation qualified"<<std::endl;
+        }
         // Host repeatedly destroys and recreates the editor without destroying processor state.
         editor.reset();
         uiProcessor.setCurrentProgram(53);

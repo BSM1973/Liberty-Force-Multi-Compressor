@@ -664,6 +664,46 @@ int main() {
         }
         std::cout<<"Audio device reconfiguration cycles qualified: "<<cycles<<"\n";
     }
+    // Verify independent processors against equivalent instances running the same signal.
+    {
+        ForceMultiCompressorAudioProcessor a,b,refA,refB;
+        a.setCurrentProgram(17);refA.setCurrentProgram(17);
+        b.setCurrentProgram(83);refB.setCurrentProgram(83);
+        for(auto* processor:{&a,&refA}){
+            if(!setParameter(*processor,"oversampling",1.0f))return fail("Instance A oversampling setup failed");
+            processor->prepareToPlay(48000.0,128);
+        }
+        for(auto* processor:{&b,&refB}){
+            if(!setParameter(*processor,"oversampling",2.0f))return fail("Instance B oversampling setup failed");
+            processor->prepareToPlay(48000.0,128);
+        }
+        juce::MidiBuffer midiA,midiB,midiRefA,midiRefB;
+        for(int block=0;block<64;++block){
+            if(block==24){
+                if(!setParameter(a,"band1_threshold",-35.0f)||!setParameter(refA,"band1_threshold",-35.0f))
+                    return fail("Instance A parameter change failed");
+            }
+            juce::AudioBuffer<float> signalA(2,128),signalB(2,128),expectedA(2,128),expectedB(2,128);
+            for(int ch=0;ch<2;++ch)for(int i=0;i<128;++i){
+                const float position=(float)(block*128+i);
+                signalA.setSample(ch,i,.2f*std::sin(position*.031f+ch*.2f));
+                signalB.setSample(ch,i,.14f*std::cos(position*.087f+ch*.3f));
+            }
+            expectedA.makeCopyOf(signalA);expectedB.makeCopyOf(signalB);
+            a.processBlock(signalA,midiA);b.processBlock(signalB,midiB);
+            refB.processBlock(expectedB,midiRefB);refA.processBlock(expectedA,midiRefA);
+            for(int ch=0;ch<2;++ch)for(int i=0;i<128;++i){
+                const float outA=signalA.getSample(ch,i),outB=signalB.getSample(ch,i);
+                if(!std::isfinite(outA)||!std::isfinite(outB)
+                   ||std::abs(outA-expectedA.getSample(ch,i))>1.0e-6f
+                   ||std::abs(outB-expectedB.getSample(ch,i))>1.0e-6f)
+                    return fail("Independent instance output mismatch");
+            }
+            if(!parameterStateMatches(a,refA)||!parameterStateMatches(b,refB))
+                return fail("Independent instance parameter mismatch");
+        }
+        std::cout<<"Independent processor instances qualified across 64 blocks\n";
+    }
     auto runTransparentCheck = [](int oversamplingMode, bool useBypass) {
         ForceMultiCompressorAudioProcessor audioProcessor;
         if (!setParameter(audioProcessor, "input", 0.0f)

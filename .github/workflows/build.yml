@@ -102,7 +102,7 @@ jobs:
           tool="pluginval-bin/pluginval.app/Contents/MacOS/pluginval"
           chmod +x "$tool"
           mkdir -p reports
-          "$tool" validate --strictness-level 5 --skip-gui-tests --junit-xml reports/pluginval-macos-vst3.xml "dist-check/VST3/Force Multi Compressor.vst3"
+          "$tool" validate --strictness-level 5 --junit-xml reports/pluginval-macos-vst3.xml "dist-check/VST3/Force Multi Compressor.vst3"
       - name: Validate macOS AU with auval
         if: runner.os == 'macOS'
         shell: bash
@@ -121,7 +121,7 @@ jobs:
           Invoke-WebRequest "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip" -OutFile pluginval.zip
           Expand-Archive pluginval.zip -DestinationPath pluginval-bin
           New-Item -ItemType Directory -Force reports | Out-Null
-          & ".\\pluginval-bin\\pluginval.exe" validate --strictness-level 5 --skip-gui-tests --junit-xml reports/pluginval-windows-vst3.xml "dist-check/Force Multi Compressor.vst3"
+          & ".\\pluginval-bin\\pluginval.exe" validate --strictness-level 5 --junit-xml reports/pluginval-windows-vst3.xml "dist-check/Force Multi Compressor.vst3"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Audit macOS bundle identity and version
         if: runner.os == 'macOS'

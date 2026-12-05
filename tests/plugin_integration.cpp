@@ -90,6 +90,51 @@ int main() {
         if(boolCount!=26)return fail("Boolean parameter count changed");
         std::cout<<"26 boolean parameters and 208 fractional host value / state recall scenarios qualified"<<std::endl;
     }
+    // Legacy host states used the same IDs and could contain fractional boolean values.
+    {
+        auto source=std::make_unique<ForceMultiCompressorAudioProcessor>();
+        auto restored=std::make_unique<ForceMultiCompressorAudioProcessor>();
+        source->setCurrentProgram(53);
+        if(!setParameter(*source,"input",3.0f)||!setParameter(*source,"band1_threshold",-34.0f))
+            return fail("Cannot configure legacy state fixture");
+        auto fixture=source->state.copyState();
+        fixture.setProperty("currentProgram",53,nullptr);
+        fixture.setProperty("factoryPresetSelected",false,nullptr);
+        juce::StringArray ids;
+        for(auto* param:source->getParameters())
+            if(param->isBoolean()){
+                auto* ranged=dynamic_cast<juce::RangedAudioParameter*>(param);
+                if(!ranged)return fail("Legacy boolean ID missing");
+                ids.add(ranged->paramID);
+            }
+        if(ids.size()!=26)return fail("Legacy boolean count mismatch");
+        for(float value:{0.0f,.17f,.49f,.5f,.74f,1.0f}){
+            auto old=fixture.createCopy();int changed=0;
+            for(int i=0;i<old.getNumChildren();++i){
+                auto child=old.getChild(i);
+                if(ids.contains(child.getProperty("id").toString())){
+                    child.setProperty("value",value,nullptr);++changed;
+                }
+            }
+            if(changed!=26)return fail("Legacy parameter schema mismatch");
+            auto xml=old.createXml();if(!xml)return fail("Cannot create legacy XML");
+            juce::MemoryBlock data;
+            juce::AudioProcessor::copyXmlToBinary(*xml,data);
+            restored->setStateInformation(data.getData(),(int)data.getSize());
+            const float expected=value>=.5f?1.0f:0.0f;
+            for(const auto& id:ids){
+                auto* param=restored->state.getParameter(id);
+                if(!param||param->getValue()!=expected||!parameterNear(*restored,id,expected,1.0e-6f)){
+                    std::cerr<<"Legacy boolean mismatch: "<<id<<" input "<<value<<std::endl;
+                    return fail("Legacy project boolean migration failed");
+                }
+            }
+            if(!parameterNear(*restored,"input",3.0f)||!parameterNear(*restored,"band1_threshold",-34.0f)
+               ||restored->getCurrentProgram()!=53||restored->hasFactoryPresetSelection())
+                return fail("Legacy project nonboolean state changed");
+        }
+        std::cout<<"156 legacy-format boolean state migration checks qualified"<<std::endl;
+    }
     // Exercise the real JUCE editor, not just DSP or the archive.
     {
         juce::ScopedJuceInitialiser_GUI gui;

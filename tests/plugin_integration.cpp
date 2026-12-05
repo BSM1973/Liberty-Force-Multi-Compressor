@@ -381,6 +381,35 @@ int main() {
         if(editor->getWidth()>limits->getMaximumWidth()||editor->getHeight()>limits->getMaximumHeight()
            ||std::abs(editor->getHeight()-editor->getWidth()*1366.0/2048.0)>2.0)
             return fail("Constrained resize failed");
+        // Two editors may have loaded the same favorites snapshot before either makes an edit.
+        {
+            const auto file=presetFolder.getChildFile("Favorites.txt");
+            struct RestoreFavoriteFile {
+                juce::File file;bool existed;juce::String original;
+                ~RestoreFavoriteFile(){if(existed)file.replaceWithText(original);else file.deleteFile();}
+            } restore{file,file.existsAsFile(),file.loadFileAsString()};
+            const auto originalKeys=juce::StringArray::fromLines(restore.original);
+            auto first=std::make_unique<ForceMultiCompressorAudioProcessor>();
+            auto second=std::make_unique<ForceMultiCompressorAudioProcessor>();
+            first->setCurrentProgram(0);second->setCurrentProgram(1);
+            std::unique_ptr<juce::AudioProcessorEditor> editorA(first->createEditorIfNeeded());
+            std::unique_ptr<juce::AudioProcessorEditor> editorB(second->createEditorIfNeeded());
+            auto* favA=dynamic_cast<juce::TextButton*>(editorA->findChildWithID("force-header-favorite"));
+            auto* favB=dynamic_cast<juce::TextButton*>(editorB->findChildWithID("force-header-favorite"));
+            auto* browserA=dynamic_cast<juce::TextButton*>(editorA->findChildWithID("force-preset-browser"));
+            if(!favA||!favB||!browserA)return fail("Multi-editor favorite controls missing");
+            const bool beforeA=originalKeys.contains("factory:0"),beforeB=originalKeys.contains("factory:1");
+            favA->onClick();favB->onClick();
+            auto keys=juce::StringArray::fromLines(file.loadFileAsString());
+            if(keys.contains("factory:0")==beforeA||keys.contains("factory:1")==beforeB)
+                return fail("A stale editor overwrote another favorite edit");
+            browserA->onClick();
+            favA->onClick();favB->onClick();
+            keys=juce::StringArray::fromLines(file.loadFileAsString());
+            if(keys.contains("factory:0")!=beforeA||keys.contains("factory:1")!=beforeB)
+                return fail("Multi-editor favorite restoration failed");
+            std::cout<<"Two simultaneous editors preserved both favorite updates"<<std::endl;
+        }
         // Exercise the existing header history controls in an isolated editor.
         {
             auto historyProcessor=std::make_unique<ForceMultiCompressorAudioProcessor>();

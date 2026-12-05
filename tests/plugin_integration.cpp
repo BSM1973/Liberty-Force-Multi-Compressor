@@ -828,6 +828,74 @@ int main() {
         }
         std::cout<<"Four concurrent processors compared against serial references across 256 callbacks"<<std::endl;
     }
+    // Host project reload: serialized settings must reproduce the same freshly prepared audio.
+    int restoredRenderCases=0;
+    for(int program:{0,17,53,99})for(int mode=0;mode<3;++mode){
+        auto original=std::make_unique<ForceMultiCompressorAudioProcessor>();
+        auto restored=std::make_unique<ForceMultiCompressorAudioProcessor>();
+        original->setCurrentProgram(program);
+        if(!setParameter(*original,"oversampling",(float)mode)
+           ||!setParameter(*original,"input",2.0f)
+           ||!setParameter(*original,"band1_threshold",-32.0f))
+            return fail("Cannot configure project reload render");
+        juce::MemoryBlock state;
+        original->getStateInformation(state);
+        restored->setStateInformation(state.getData(),(int)state.getSize());
+        if(!parameterStateMatches(*original,*restored))return fail("Project reload state mismatch");
+        original->prepareToPlay(48000.0,128);restored->prepareToPlay(48000.0,128);
+        juce::MidiBuffer midiA,midiB;
+        double energy=0;
+        for(int block=0;block<32;++block){
+            juce::AudioBuffer<float> a(2,128),b(2,128);
+            for(int ch=0;ch<2;++ch)for(int i=0;i<128;++i){
+                const float pos=(float)(block*128+i);
+                a.setSample(ch,i,.18f*std::sin(pos*.031f+ch*.1f)+.07f*std::sin(pos*.009f));
+            }
+            b.makeCopyOf(a);
+            original->processBlock(a,midiA);restored->processBlock(b,midiB);
+            for(int ch=0;ch<2;++ch)for(int i=0;i<128;++i){
+                const float x=a.getSample(ch,i),y=b.getSample(ch,i);
+                if(!std::isfinite(x)||!std::isfinite(y)||std::abs(x-y)>1.0e-6f)
+                    return fail("Project reload changed rendered audio");
+                energy+=(double)x*x;
+            }
+        }
+        if(energy<=1.0e-8)return fail("Project reload render was silent");
+        ++restoredRenderCases;
+    }
+    std::cout<<"Project reload audio equivalence configurations: "<<restoredRenderCases<<std::endl;
+    // Extend variable callback qualification to the supported mono host layout.
+    int monoVariableCases=0;
+    for(double rate:rates)for(int mode=0;mode<3;++mode){
+        auto proc=std::make_unique<ForceMultiCompressorAudioProcessor>();
+        auto layout=proc->getBusesLayout();
+        layout.inputBuses.set(0,juce::AudioChannelSet::mono());
+        layout.outputBuses.set(0,juce::AudioChannelSet::mono());
+        if(!proc->setBusesLayout(layout))return fail("Mono variable layout rejected");
+        proc->setCurrentProgram(17);
+        if(!setParameter(*proc,"oversampling",(float)mode))return fail("Cannot configure mono variable oversampling");
+        proc->prepareToPlay(rate,512);
+        const int latency=proc->getLatencySamples();
+        juce::MidiBuffer midi;
+        constexpr int sequence[]={1,32,63,128,255,512,127,16,511};
+        int offset=0;double energy=0;
+        for(int repeat=0;repeat<4;++repeat)for(int count:sequence){
+            juce::AudioBuffer<float> signal(1,count);
+            for(int i=0;i<count;++i)
+                signal.setSample(0,i,(float)(.2*std::sin(6.283185307179586*997.0*(offset+i)/rate)));
+            proc->processBlock(signal,midi);
+            if(proc->getLatencySamples()!=latency)return fail("Mono variable callback changed latency");
+            for(int i=0;i<count;++i){
+                const auto x=signal.getSample(0,i);
+                if(!std::isfinite(x))return fail("Mono variable callback produced nonfinite audio");
+                if(repeat>0)energy+=(double)x*x;
+            }
+            offset+=count;
+        }
+        if(energy<=1.0e-8)return fail("Mono variable callback produced silence");
+        ++monoVariableCases;
+    }
+    std::cout<<"Mono variable callback configurations: "<<monoVariableCases<<std::endl;
     auto runTransparentCheck = [](int oversamplingMode, bool useBypass) {
         ForceMultiCompressorAudioProcessor audioProcessor;
         if (!setParameter(audioProcessor, "input", 0.0f)

@@ -5,6 +5,11 @@
 #include <limits>
 #include <thread>
 
+// Drive the same observation callback explicitly in the headless test, without depending on message-loop scheduling.
+struct ForceEditorHistoryTestAccess {
+    static void observe(ForceMultiCompressorAudioProcessorEditor& editor){editor.observeParameterState();}
+};
+
 namespace {
 int fail(const char* message) {
     std::cerr << message << '\n';
@@ -52,6 +57,39 @@ bool parameterStateMatches(const ForceMultiCompressorAudioProcessor& source,
 }
 
 int main() {
+    // Every boolean remains a two-step host parameter, including after fractional host writes and state recall.
+    {
+        auto source=std::make_unique<ForceMultiCompressorAudioProcessor>();
+        auto restored=std::make_unique<ForceMultiCompressorAudioProcessor>();
+        int boolCount=0;
+        for(auto* param:source->getParameters()){
+            if(!param->isBoolean())continue;
+            ++boolCount;
+            if(!param->isDiscrete()||param->getNumSteps()!=2)return fail("Boolean metadata changed");
+            for(float value:{0.0f,.17f,.49f,std::nextafter(.5f,0.0f),.5f,std::nextafter(.5f,1.0f),.74f,1.0f}){
+                const float expected=value>=.5f?1.0f:0.0f;
+                param->setValueNotifyingHost(value);
+                if(param->getValue()!=expected){
+                    std::cerr<<"Boolean "<<param->getName(80)<<" input "<<value<<" expected "<<expected<<" actual "<<param->getValue()<<std::endl;
+                    return fail("Fractional boolean was not snapped");
+                }
+                auto* ranged=dynamic_cast<juce::RangedAudioParameter*>(param);
+                if(!ranged||!parameterNear(*source,ranged->paramID,expected,1.0e-6f))
+                    return fail("Boolean APVTS value was not snapped");
+                juce::MemoryBlock state;
+                source->getStateInformation(state);
+                restored->setStateInformation(state.getData(),(int)state.getSize());
+                if(!parameterStateMatches(*source,*restored)
+                   ||!parameterNear(*restored,ranged->paramID,expected,1.0e-6f)
+                   ||restored->state.getParameter(ranged->paramID)->getValue()!=expected){
+                    std::cerr<<"Boolean recall mismatch: "<<param->getName(80)<<" input "<<value<<std::endl;
+                    return fail("Boolean state recall mismatch");
+                }
+            }
+        }
+        if(boolCount!=26)return fail("Boolean parameter count changed");
+        std::cout<<"26 boolean parameters and 208 fractional host value / state recall scenarios qualified"<<std::endl;
+    }
     // Exercise the real JUCE editor, not just DSP or the archive.
     {
         juce::ScopedJuceInitialiser_GUI gui;
@@ -343,6 +381,44 @@ int main() {
         if(editor->getWidth()>limits->getMaximumWidth()||editor->getHeight()>limits->getMaximumHeight()
            ||std::abs(editor->getHeight()-editor->getWidth()*1366.0/2048.0)>2.0)
             return fail("Constrained resize failed");
+        // Exercise the existing header history controls in an isolated editor.
+        {
+            auto historyProcessor=std::make_unique<ForceMultiCompressorAudioProcessor>();
+            historyProcessor->setCurrentProgram(17);
+            std::unique_ptr<juce::AudioProcessorEditor> historyEditor(historyProcessor->createEditorIfNeeded());
+            juce::TextButton* undo=nullptr;juce::TextButton* redo=nullptr;
+            for(int i=0;i<historyEditor->getNumChildComponents();++i)
+                if(auto* button=dynamic_cast<juce::TextButton*>(historyEditor->getChildComponent(i))){
+                    if(button->getButtonText()=="UNDO")undo=button;
+                    if(button->getButtonText()=="REDO")redo=button;
+                }
+            if(!undo||!redo||!undo->onClick||!redo->onClick)return fail("History controls missing");
+            const float initial=historyProcessor->state.getRawParameterValue("input")->load();
+            auto* concrete=dynamic_cast<ForceMultiCompressorAudioProcessorEditor*>(historyEditor.get());
+            if(!concrete)return fail("History editor type mismatch");
+            auto settle=[&](){
+                ForceEditorHistoryTestAccess::observe(*concrete);
+                juce::Thread::sleep(350);
+                ForceEditorHistoryTestAccess::observe(*concrete);
+            };
+            const float edit=initial>0?-4.0f:4.0f;
+            if(!setParameter(*historyProcessor,"input",edit))return fail("Cannot make history edit");
+            settle();
+            if(!undo->isEnabled()||redo->isEnabled())return fail("History buttons did not reflect committed edit");
+            undo->onClick();
+            if(!parameterNear(*historyProcessor,"input",initial)||!redo->isEnabled())return fail("Undo failed");
+            redo->onClick();
+            if(!parameterNear(*historyProcessor,"input",edit)||!undo->isEnabled())return fail("Redo failed");
+            undo->onClick();
+            const float branchEdit=edit>0?7.0f:-7.0f;
+            if(!setParameter(*historyProcessor,"input",branchEdit))return fail("Cannot make branched history edit");
+            settle();
+            if(redo->isEnabled()||!undo->isEnabled()||!parameterNear(*historyProcessor,"input",branchEdit))
+                return fail("New edit did not invalidate redo history");
+            undo->onClick();
+            if(!parameterNear(*historyProcessor,"input",initial))return fail("Branched undo failed");
+            std::cout<<"Undo, redo and history branch invalidation qualified"<<std::endl;
+        }
         // Host repeatedly destroys and recreates the editor without destroying processor state.
         editor.reset();
         uiProcessor.setCurrentProgram(53);

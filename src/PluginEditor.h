@@ -77,6 +77,7 @@ private:
     void listBoxItemDoubleClicked(int,const juce::MouseEvent&) override;
     void returnKeyPressed(int) override;
     void timerCallback() override;
+    friend struct ForceEditorHistoryTestAccess;
     void observeParameterState();
     void undoLastEdit();
     void redoLastEdit();

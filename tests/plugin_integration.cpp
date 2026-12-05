@@ -5,6 +5,11 @@
 #include <limits>
 #include <thread>
 
+// Drive the same observation callback explicitly in the headless test, without depending on message-loop scheduling.
+struct ForceEditorHistoryTestAccess {
+    static void observe(ForceMultiCompressorAudioProcessorEditor& editor){editor.observeParameterState();}
+};
+
 namespace {
 int fail(const char* message) {
     std::cerr << message << '\n';
@@ -356,9 +361,12 @@ int main() {
                 }
             if(!undo||!redo||!undo->onClick||!redo->onClick)return fail("History controls missing");
             const float initial=historyProcessor->state.getRawParameterValue("input")->load();
-            auto settle=[](){
-                juce::Thread::sleep(50);juce::Timer::callPendingTimersSynchronously();
-                juce::Thread::sleep(350);juce::Timer::callPendingTimersSynchronously();
+            auto* concrete=dynamic_cast<ForceMultiCompressorAudioProcessorEditor*>(historyEditor.get());
+            if(!concrete)return fail("History editor type mismatch");
+            auto settle=[&](){
+                ForceEditorHistoryTestAccess::observe(*concrete);
+                juce::Thread::sleep(350);
+                ForceEditorHistoryTestAccess::observe(*concrete);
             };
             const float edit=initial>0?-4.0f:4.0f;
             if(!setParameter(*historyProcessor,"input",edit))return fail("Cannot make history edit");

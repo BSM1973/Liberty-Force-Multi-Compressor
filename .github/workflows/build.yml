@@ -154,12 +154,28 @@ jobs:
           $hash = (Get-FileHash -LiteralPath $archive.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  $($archive.Name)" | Set-Content -Encoding ascii reports/distribution-sha256.txt
           Get-Content reports/distribution-sha256.txt
+      - name: Stage archive checksum manifests
+        shell: bash
+        run: |
+          set -euo pipefail
+          for archive in dist/*.zip; do
+            name=$(basename "$archive")
+            awk -v name="$name" '$2 == name || $2 == "./" name { print $1 "  " name }' reports/distribution-sha256.txt > "$archive.sha256"
+            test "$(wc -l < "$archive.sha256" | tr -d '[:space:]')" = 1
+            if command -v sha256sum >/dev/null 2>&1; then
+              (cd dist && sha256sum -c "$name.sha256")
+            else
+              (cd dist && shasum -a 256 -c "$name.sha256")
+            fi
+          done
       - name: Upload macOS VST3 bundle
         if: runner.os == 'macOS'
         uses: actions/upload-artifact@v4
         with:
           name: Force-Multi-Compressor-VST3-macOS-ARM64
-          path: dist/Force-Multi-Compressor-VST3-macOS-ARM64.zip
+          path: |
+            dist/Force-Multi-Compressor-VST3-macOS-ARM64.zip
+            dist/Force-Multi-Compressor-VST3-macOS-ARM64.zip.sha256
           if-no-files-found: error
           compression-level: 0
       - name: Upload macOS AU component
@@ -167,7 +183,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Force-Multi-Compressor-AU-macOS-ARM64
-          path: dist/Force-Multi-Compressor-AU-macOS-ARM64.zip
+          path: |
+            dist/Force-Multi-Compressor-AU-macOS-ARM64.zip
+            dist/Force-Multi-Compressor-AU-macOS-ARM64.zip.sha256
           if-no-files-found: error
           compression-level: 0
       - name: Upload Windows VST3 bundle
@@ -175,7 +193,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Force-Multi-Compressor-VST3-Windows-x64
-          path: dist/Force-Multi-Compressor-VST3-Windows-x64.zip
+          path: |
+            dist/Force-Multi-Compressor-VST3-Windows-x64.zip
+            dist/Force-Multi-Compressor-VST3-Windows-x64.zip.sha256
           if-no-files-found: error
           compression-level: 0
       - uses: actions/upload-artifact@v4

@@ -343,6 +343,38 @@ int main() {
         if(editor->getWidth()>limits->getMaximumWidth()||editor->getHeight()>limits->getMaximumHeight()
            ||std::abs(editor->getHeight()-editor->getWidth()*1366.0/2048.0)>2.0)
             return fail("Constrained resize failed");
+        // Host repeatedly destroys and recreates the editor without destroying processor state.
+        editor.reset();
+        uiProcessor.setCurrentProgram(53);
+        auto reference=std::make_unique<ForceMultiCompressorAudioProcessor>();
+        reference->setCurrentProgram(53);
+        for(const auto* id:{"input","output","channelMode","oversampling","bypass"})
+            if(!setParameter(*reference,id,uiProcessor.state.getRawParameterValue(id)->load()))
+                return fail("Cannot configure editor lifecycle reference");
+        reference->setCurrentProgram(53);
+        uiProcessor.prepareToPlay(48000.0,128);
+        juce::MidiBuffer lifecycleMidi;
+        for(int cycle=0;cycle<16;++cycle){
+            std::unique_ptr<juce::AudioProcessorEditor> reopened(uiProcessor.createEditorIfNeeded());
+            if(!reopened||uiProcessor.getActiveEditor()!=reopened.get())return fail("Editor recreation failed");
+            auto* open=dynamic_cast<juce::TextButton*>(reopened->findChildWithID("force-preset-browser"));
+            auto* overlay=reopened->findChildWithID("force-preset-panel");
+            if(!open||!overlay)return fail("Reopened browser controls missing");
+            open->onClick();
+            if(!overlay->isVisible())return fail("Reopened browser did not open");
+            reopened.reset();
+            if(uiProcessor.getActiveEditor()!=nullptr)return fail("Destroyed editor still registered");
+            juce::AudioBuffer<float> signal(2,128);
+            for(int ch=0;ch<2;++ch)for(int i=0;i<128;++i)
+                signal.setSample(ch,i,.2f*std::sin((float)(cycle*128+i)*.031f+ch*.2f));
+            uiProcessor.processBlock(signal,lifecycleMidi);
+            for(int ch=0;ch<2;++ch)for(int i=0;i<128;++i)
+                if(!std::isfinite(signal.getSample(ch,i)))return fail("Audio failed after editor destruction");
+            if(!parameterStateMatches(uiProcessor,*reference)||uiProcessor.getCurrentProgram()!=53)
+                return fail("Editor recreation changed processor state");
+        }
+        uiProcessor.releaseResources();
+        std::cout<<"16 editor recreation cycles with intervening audio callbacks qualified"<<std::endl;
     }
     ForceMultiCompressorAudioProcessor processor;
     if (processor.getNumPrograms() != 100)

@@ -24,6 +24,16 @@ public:
             })){}
     bool isBoolean() const override{return true;}
     bool isDiscrete() const override{return true;}
+    // Define the midpoint explicitly: JUCE's integer roundToInt may round 0.5 to even.
+    // AudioParameterInt calls the virtual range in both normalized read and write paths.
+    const juce::NormalisableRange<float>& getNormalisableRange() const override{return booleanRange;}
+private:
+    const juce::NormalisableRange<float> booleanRange{
+        0.0f,1.0f,
+        [](float,float,float v){return std::isfinite(v)?juce::jlimit(0.0f,1.0f,v):0.0f;},
+        [](float,float,float v){return std::isfinite(v)?juce::jlimit(0.0f,1.0f,v):0.0f;},
+        [](float,float,float v){return std::isfinite(v)&&v>=0.5f?1.0f:0.0f;}
+    };
 };
 }
 

@@ -61,18 +61,29 @@ int main() {
             if(!param->isBoolean())continue;
             ++boolCount;
             if(!param->isDiscrete()||param->getNumSteps()!=2)return fail("Boolean metadata changed");
-            for(float value:{0.0f,.17f,.49f,.5f,.74f,1.0f}){
+            for(float value:{0.0f,.17f,.49f,std::nextafter(.5f,0.0f),.5f,std::nextafter(.5f,1.0f),.74f,1.0f}){
                 const float expected=value>=.5f?1.0f:0.0f;
                 param->setValueNotifyingHost(value);
-                if(param->getValue()!=expected)return fail("Fractional boolean was not snapped");
+                if(param->getValue()!=expected){
+                    std::cerr<<"Boolean "<<param->getName(80)<<" input "<<value<<" expected "<<expected<<" actual "<<param->getValue()<<std::endl;
+                    return fail("Fractional boolean was not snapped");
+                }
+                auto* ranged=dynamic_cast<juce::RangedAudioParameter*>(param);
+                if(!ranged||!parameterNear(*source,ranged->paramID,expected,1.0e-6f))
+                    return fail("Boolean APVTS value was not snapped");
                 juce::MemoryBlock state;
                 source->getStateInformation(state);
                 restored->setStateInformation(state.getData(),(int)state.getSize());
-                if(!parameterStateMatches(*source,*restored))return fail("Boolean state recall mismatch");
+                if(!parameterStateMatches(*source,*restored)
+                   ||!parameterNear(*restored,ranged->paramID,expected,1.0e-6f)
+                   ||restored->state.getParameter(ranged->paramID)->getValue()!=expected){
+                    std::cerr<<"Boolean recall mismatch: "<<param->getName(80)<<" input "<<value<<std::endl;
+                    return fail("Boolean state recall mismatch");
+                }
             }
         }
         if(boolCount!=26)return fail("Boolean parameter count changed");
-        std::cout<<"26 boolean parameters qualified with fractional host values and state recall"<<std::endl;
+        std::cout<<"26 boolean parameters and 208 fractional host value / state recall scenarios qualified"<<std::endl;
     }
     // Exercise the real JUCE editor, not just DSP or the archive.
     {

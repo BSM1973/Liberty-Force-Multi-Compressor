@@ -1,7 +1,7 @@
 name: Force Multi Compressor — Native Builds
 on:
   push:
-    branches: [main]
+    branches: ["qa/force-gold-master-macos-download"]
   workflow_dispatch:
   schedule:
     # Hourly builds in UTC through 08:00 Paris on 2026-12-04.
@@ -9,6 +9,7 @@ on:
     - cron: '0 0-7 4 12 *'
 permissions:
   contents: read
+  actions: read
 jobs:
   build:
     name: ${{ matrix.label }}
@@ -19,12 +20,17 @@ jobs:
           - os: macos-15
             label: macOS ARM64
             cmake_args: -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
-          - os: windows-2022
-            label: Windows x64
-            cmake_args: -A x64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - name: Confirm frozen Gold Master source identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD:src)" = "1733658a5a4524484c92569c8405eacf455d34eb"
+          test "$(git rev-parse HEAD:tests)" = "69a4d39e8439f68b2c1f0cc67f8c6f7ae71e5501"
+          test "$(git rev-parse HEAD:CMakeLists.txt)" = "117ef9e8a20c92b9b3b85cfa181f2fe2f793a39a"
+          echo "Frozen v0.2.7 production source and test suite confirmed"
       - name: Configure
         run: cmake -S . -B build ${{ matrix.cmake_args }} -DCMAKE_BUILD_TYPE=Release
       - name: Build plug-in and DSP tests
@@ -97,7 +103,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          curl -L "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_macOS.zip" -o pluginval.zip
+          curl --fail --location --retry 5 --retry-all-errors --connect-timeout 20 --max-time 180 --retry-max-time 300 "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_macOS.zip" -o pluginval.zip
           unzip -q pluginval.zip -d pluginval-bin
           tool="pluginval-bin/pluginval.app/Contents/MacOS/pluginval"
           chmod +x "$tool"
@@ -118,7 +124,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          Invoke-WebRequest "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip" -OutFile pluginval.zip
+          Invoke-WebRequest "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip" -OutFile pluginval.zip -MaximumRetryCount 5 -RetryIntervalSec 10 -TimeoutSec 180
           Expand-Archive pluginval.zip -DestinationPath pluginval-bin
           New-Item -ItemType Directory -Force reports | Out-Null
           & ".\\pluginval-bin\\pluginval.exe" validate --strictness-level 10 --junit-xml reports/pluginval-windows-vst3.xml "dist-check/Force Multi Compressor.vst3"
@@ -168,6 +174,82 @@ jobs:
               (cd dist && shasum -a 256 -c "$name.sha256")
             fi
           done
+      - name: Audit every packaged bundle file and ZIP checksum
+        shell: python
+        run: |
+          import hashlib, pathlib, platform, zipfile
+          root = pathlib.Path("build/ForceMultiCompressor_artefacts/Release")
+          dist = pathlib.Path("dist")
+          mac = platform.system() == "Darwin"
+          bundles = [
+              ("AU/Force Multi Compressor.component", "AU/Force Multi Compressor.component", "Force-Multi-Compressor-AU-macOS-ARM64.zip"),
+              ("VST3/Force Multi Compressor.vst3", "VST3/Force Multi Compressor.vst3", "Force-Multi-Compressor-VST3-macOS-ARM64.zip"),
+          ] if mac else [
+              ("VST3/Force Multi Compressor.vst3", "Force Multi Compressor.vst3", "Force-Multi-Compressor-VST3-Windows-x64.zip"),
+          ]
+          def digest(path):
+              return hashlib.sha256(path.read_bytes()).hexdigest()
+          def inventory(folder):
+              assert folder.is_dir(), folder
+              return {str(p.relative_to(folder).as_posix()): digest(p) for p in folder.rglob("*") if p.is_file()}
+          reports = []
+          for original, extracted, archive in bundles:
+              path = dist / archive
+              with zipfile.ZipFile(path) as z:
+                  assert z.testzip() is None, archive
+              manifest = pathlib.Path(str(path) + ".sha256").read_text().split()
+              assert len(manifest) == 2 and manifest[0].lower() == digest(path) and manifest[1] == archive, archive
+              a, b = inventory(root / original), inventory(pathlib.Path("dist-check") / extracted)
+              assert a and a == b, (archive, sorted(set(a) ^ set(b)), sorted(k for k in a.keys() & b.keys() if a[k] != b[k]))
+              reports.append(f"{archive}: {len(a)} bundle files identical; ZIP CRC and SHA256 verified")
+          pathlib.Path("reports/distribution-full-inventory.txt").write_text("\n".join(reports) + "\n")
+          print("\n".join(reports))
+      - name: Download exact approved macOS VST3 artifact from build 190
+        uses: actions/download-artifact@v4
+        with:
+          name: Force-Multi-Compressor-VST3-macOS-ARM64
+          run-id: 47545986746
+          github-token: ${{ github.token }}
+          path: candidate/vst3
+      - name: Download exact approved macOS AU artifact from build 190
+        uses: actions/download-artifact@v4
+        with:
+          name: Force-Multi-Compressor-AU-macOS-ARM64
+          run-id: 47545986746
+          github-token: ${{ github.token }}
+          path: candidate/au
+      - name: Validate downloaded Gold Master macOS archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p candidate/extracted/vst3 candidate/extracted/au reports
+          for kind in vst3 au; do
+            (cd "candidate/$kind" && shasum -a 256 -c ./*.sha256)
+            archive=$(find "candidate/$kind" -maxdepth 1 -name '*.zip' -type f)
+            test -n "$archive"
+            unzip -tq "$archive"
+            ditto -x -k "$archive" "candidate/extracted/$kind"
+          done
+          vst="candidate/extracted/vst3/Force Multi Compressor.vst3"
+          au="candidate/extracted/au/Force Multi Compressor.component"
+          for bundle in "$vst" "$au"; do
+            plist="$bundle/Contents/Info.plist"
+            test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")" = "0.2.7"
+            test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")" = "com.libertymusicsoftware.forcemulticompressor"
+            executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$plist")
+            test -x "$bundle/Contents/MacOS/$executable"
+            lipo "$bundle/Contents/MacOS/$executable" -verify_arch arm64
+            codesign --verify --strict --verbose=2 "$bundle"
+          done
+          tool="pluginval-bin/pluginval.app/Contents/MacOS/pluginval"
+          "$tool" validate --strictness-level 10 --junit-xml reports/pluginval-candidate190-macos.xml "$vst"
+          destination="$HOME/Library/Audio/Plug-Ins/Components/Force Multi Compressor.component"
+          rm -rf "$destination"
+          mkdir -p "$(dirname "$destination")"
+          ditto "$au" "$destination"
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
+          auval -v aufx FmCp Lbms | tee reports/auval-candidate190.txt
+          echo "Build 190 downloaded macOS VST3 and AU archives revalidated" | tee reports/candidate190-audit.txt
       - name: Upload macOS VST3 bundle
         if: runner.os == 'macOS'
         uses: actions/upload-artifact@v4

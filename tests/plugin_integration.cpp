@@ -666,7 +666,13 @@ int main() {
     }
     // Verify independent processors against equivalent instances running the same signal.
     {
-        ForceMultiCompressorAudioProcessor a,b,refA,refB;
+        // The Windows test executable has a limited thread stack; keep large processor instances on the heap.
+        auto aStorage=std::make_unique<ForceMultiCompressorAudioProcessor>();
+        auto bStorage=std::make_unique<ForceMultiCompressorAudioProcessor>();
+        auto refAStorage=std::make_unique<ForceMultiCompressorAudioProcessor>();
+        auto refBStorage=std::make_unique<ForceMultiCompressorAudioProcessor>();
+        auto& a=*aStorage;auto& b=*bStorage;auto& refA=*refAStorage;auto& refB=*refBStorage;
+        std::cout<<"Heap-allocated instance isolation test; processor bytes: "<<sizeof(ForceMultiCompressorAudioProcessor)<<std::endl;
         a.setCurrentProgram(17);refA.setCurrentProgram(17);
         b.setCurrentProgram(83);refB.setCurrentProgram(83);
         for(auto* processor:{&a,&refA}){

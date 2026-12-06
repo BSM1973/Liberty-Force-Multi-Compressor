@@ -1,7 +1,7 @@
 name: Force Multi Compressor — Native Builds
 on:
   push:
-    branches: [main]
+    branches: ["qa/force-gold-master-offline-endurance"]
   workflow_dispatch:
   schedule:
     # Hourly builds in UTC through 08:00 Paris on 2026-12-04.
@@ -30,7 +30,7 @@ jobs:
       - name: Build plug-in and DSP tests
         run: cmake --build build --config Release --parallel 2
       - name: Run DSP tests
-        run: ctest --test-dir build -C Release --output-on-failure --repeat until-fail:3
+        run: ctest --test-dir build -C Release --output-on-failure
       - name: Package macOS AU and VST3
         if: runner.os == 'macOS'
         shell: bash

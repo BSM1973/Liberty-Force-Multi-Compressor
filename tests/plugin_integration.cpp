@@ -1078,6 +1078,53 @@ int main() {
         ++monoVariableCases;
     }
     std::cout<<"Mono variable callback configurations: "<<monoVariableCases<<std::endl;
+    // Long offline stream with ordinary automated parameter changes; not a wall-clock real-time benchmark.
+    {
+        constexpr int blockSize=256;
+        constexpr int seconds=10;
+        int cases=0;
+        double totalSeconds=0.0;
+        for(double rate:{48000.0,96000.0})for(int mode=0;mode<3;++mode){
+            auto proc=std::make_unique<ForceMultiCompressorAudioProcessor>();
+            proc->setCurrentProgram(17);
+            if(!setParameter(*proc,"oversampling",(float)mode))return fail("Cannot configure endurance mode");
+            proc->prepareToPlay(rate,blockSize);
+            const int latency=proc->getLatencySamples();
+            const int blocks=(int)(seconds*rate/blockSize);
+            const int interval=(int)(2.0*rate/blockSize);
+            juce::AudioBuffer<float> audio(2,blockSize);
+            juce::MidiBuffer midi;
+            double energy=0.0;
+            for(int block=0;block<blocks;++block){
+                if(block%interval==0){
+                    const int phase=block/interval;
+                    if(!setParameter(*proc,"bypass",(float)(phase%2))
+                       ||!setParameter(*proc,"band1_threshold",-18.0f-3.0f*phase)
+                       ||!setParameter(*proc,"wet",100.0f-10.0f*phase))
+                        return fail("Cannot automate endurance parameters");
+                }
+                for(int ch=0;ch<2;++ch)for(int i=0;i<blockSize;++i){
+                    const double time=(block*blockSize+i)/rate;
+                    audio.setSample(ch,i,(float)(.15*std::sin(6.283185307179586*997.0*time+ch*.1)
+                                  +.08*std::sin(6.283185307179586*83.0*time)));
+                }
+                proc->processBlock(audio,midi);
+                if(proc->getLatencySamples()!=latency)return fail("Endurance stream latency changed");
+                double blockEnergy=0.0;
+                for(int ch=0;ch<2;++ch)for(int i=0;i<blockSize;++i){
+                    const float x=audio.getSample(ch,i);
+                    if(!std::isfinite(x))return fail("Endurance stream nonfinite sample");
+                    blockEnergy+=(double)x*x;
+                }
+                if(block>16&&blockEnergy<=1.0e-12)return fail("Endurance stream unexpected silent block");
+                energy+=blockEnergy;
+            }
+            if(energy<=1.0e-8)return fail("Endurance stream silent");
+            proc->releaseResources();
+            totalSeconds+=blocks*blockSize/rate;++cases;
+        }
+        std::cout<<"Offline endurance: "<<cases<<" configurations; "<<totalSeconds<<" seconds of audio processed"<<std::endl;
+    }
     auto runTransparentCheck = [](int oversamplingMode, bool useBypass) {
         ForceMultiCompressorAudioProcessor audioProcessor;
         if (!setParameter(audioProcessor, "input", 0.0f)

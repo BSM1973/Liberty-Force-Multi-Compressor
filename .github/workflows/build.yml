@@ -1,7 +1,7 @@
 name: Force Multi Compressor — Native Builds
 on:
   push:
-    branches: [main]
+    branches: ["qa/force-gold-master-distribution-guide"]
   workflow_dispatch:
   schedule:
     # Hourly builds in UTC through 08:00 Paris on 2026-12-04.
@@ -97,7 +97,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          curl --fail --location --retry 5 --retry-all-errors --connect-timeout 20 --max-time 180 --retry-max-time 300 "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_macOS.zip" -o pluginval.zip
+          curl --fail --location --retry 5 --retry-all-errors --connect-timeout 20 --max-time 180 --retry-max-time 300 "https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_macOS.zip" -o pluginval.zip
           unzip -q pluginval.zip -d pluginval-bin
           tool="pluginval-bin/pluginval.app/Contents/MacOS/pluginval"
           chmod +x "$tool"
@@ -118,7 +118,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          Invoke-WebRequest "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip" -OutFile pluginval.zip -MaximumRetryCount 5 -RetryIntervalSec 10 -TimeoutSec 180
+          Invoke-WebRequest "https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Windows.zip" -OutFile pluginval.zip -MaximumRetryCount 5 -RetryIntervalSec 10 -TimeoutSec 180
           Expand-Archive pluginval.zip -DestinationPath pluginval-bin
           New-Item -ItemType Directory -Force reports | Out-Null
           & ".\\pluginval-bin\\pluginval.exe" validate --strictness-level 10 --junit-xml reports/pluginval-windows-vst3.xml "dist-check/Force Multi Compressor.vst3"
@@ -198,6 +198,37 @@ jobs:
               reports.append(f"{archive}: {len(a)} bundle files identical; ZIP CRC and SHA256 verified")
           pathlib.Path("reports/distribution-full-inventory.txt").write_text("\n".join(reports) + "\n")
           print("\n".join(reports))
+      - name: Validate VST3 in a relocated accented macOS path
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "installation/Préréglages et effets"
+          ditto "dist-check/VST3/Force Multi Compressor.vst3" "installation/Préréglages et effets/Force Multi Compressor.vst3"
+          bundle="installation/Préréglages et effets/Force Multi Compressor.vst3"
+          codesign --verify --strict --verbose=2 "$bundle"
+          "pluginval-bin/pluginval.app/Contents/MacOS/pluginval" validate --strictness-level 10 --junit-xml reports/pluginval-unicode-macos.xml "$bundle"
+      - name: Validate VST3 in a relocated accented Windows path
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $destination = Join-Path 'installation' ('Pr' + [char]0x00E9 + 'r' + [char]0x00E9 + 'glages et effets')
+          New-Item -ItemType Directory -Force $destination | Out-Null
+          Copy-Item -LiteralPath 'dist-check/Force Multi Compressor.vst3' -Destination $destination -Recurse
+          $bundle = Join-Path $destination 'Force Multi Compressor.vst3'
+          if (!(Test-Path -LiteralPath $bundle -PathType Container)) { throw 'Relocated VST3 missing' }
+          & ".\pluginval-bin\pluginval.exe" validate --strictness-level 10 --junit-xml reports/pluginval-unicode-windows.xml "$bundle"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Stage verified installation guide
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s INSTALLATION.md
+          cp INSTALLATION.md dist/INSTALLATION.md
+          cmp INSTALLATION.md dist/INSTALLATION.md
+          grep -F 'v0.2.7 / MK I 3.0' dist/INSTALLATION.md
+          grep -F 'notariée' dist/INSTALLATION.md
       - name: Upload macOS VST3 bundle
         if: runner.os == 'macOS'
         uses: actions/upload-artifact@v4
@@ -206,6 +237,7 @@ jobs:
           path: |
             dist/Force-Multi-Compressor-VST3-macOS-ARM64.zip
             dist/Force-Multi-Compressor-VST3-macOS-ARM64.zip.sha256
+            dist/INSTALLATION.md
           if-no-files-found: error
           compression-level: 0
       - name: Upload macOS AU component
@@ -216,6 +248,7 @@ jobs:
           path: |
             dist/Force-Multi-Compressor-AU-macOS-ARM64.zip
             dist/Force-Multi-Compressor-AU-macOS-ARM64.zip.sha256
+            dist/INSTALLATION.md
           if-no-files-found: error
           compression-level: 0
       - name: Upload Windows VST3 bundle
@@ -226,6 +259,7 @@ jobs:
           path: |
             dist/Force-Multi-Compressor-VST3-Windows-x64.zip
             dist/Force-Multi-Compressor-VST3-Windows-x64.zip.sha256
+            dist/INSTALLATION.md
           if-no-files-found: error
           compression-level: 0
       - uses: actions/upload-artifact@v4
